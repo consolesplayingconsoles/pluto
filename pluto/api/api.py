@@ -2447,6 +2447,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ("GET", "/connections"), ("GET", "/whoami"), ("GET", "/messages"),
         ("GET", "/deploy/{node}/stream"),
         ("GET", "/mappings"), ("GET", "/mappings/{source}"), ("GET", "/mappings/{source}/{target}"),
+        ("GET", "/wiimote/engine"), ("POST", "/wiimote/engine"),
         ("GET", "/services/{node}"), ("POST", "/services/{node}/{service}/{op}"),
         ("GET", "/control/config"),
         ("GET", "/control/signal"), ("GET", "/control/capture"), ("GET", "/control/log"),
@@ -2614,6 +2615,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif parts and parts[0] == "mappings":
             self._handle_mappings(parts)
 
+        elif parsed.path == "/wiimote/engine":
+            self._handle_wiimote_engine()
         elif parsed.path == "/openjvs/map":
             self._handle_openjvs_map((urllib.parse.parse_qs(parsed.query).get("game") or [""])[0])
         elif len(parts) == 2 and parts[0] == "services":
@@ -2699,9 +2702,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self._send(200, {"node": node_id,
                          "services": node_services.parse_status(services, out)})
 
+    def _handle_wiimote_engine(self, body=None):
+        """GET/POST /wiimote/engine -- the Pi hub's Wii Remote engine (WIIMOTE_ENGINE_PORT),
+        passed through: GET = its status, POST {action, ...} = pair / stop / session. The
+        panel talks to the API and not to the Pi, so a browser that may not reach the LAN
+        (macOS local network permission) still works. Only these panel calls come this way:
+        the remote's buttons and aim go from the Pi bridge to the Pi's own sinks."""
+        cfg = (self.__class__.node_roster or {}).get("pi") or {}
+        host = (cfg.get("HOST_IP") or "").strip()
+        port = (cfg.get("WIIMOTE_ENGINE_PORT") or "").strip()
+        if not host or not port:
+            self._send(404, {"ok": False, "error": "the pi node has no HOST_IP / WIIMOTE_ENGINE_PORT"}); return
+        url = "http://%s:%s/engine" % (host, port)
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        try:
+            req = Request(url, data=data, headers={"Content-Type": "application/json"} if data else {})
+            reply = json.loads(urlopen(req, timeout=5).read().decode("utf-8"))
+        except HTTPError as exc:
+            self._send(exc.code, {"ok": False, "error": "the engine answered %d" % exc.code}); return
+        except Exception as exc:
+            self._send(502, {"ok": False, "error": "engine unreachable from Pluto (is the Pi hub running?): %s" % exc}); return
+        self._send(200, reply)
+
     def _handle_openjvs_map(self, want=""):
         """GET /openjvs/map[?game=<name>] -> {node, current, games, game, rows}: the game maps
-        OpenJVS has (games/), the one it runs (current = DEFAULT_GAME in its config), and the
+        OpenJVS has (games/), the one it runs (current = the mode its service was started in,
+        else DEFAULT_GAME in its config), and the
         rows of `game` -- the one asked for, else the current one -- with every INCLUDE
         resolved. Read over SSH from the node that declares the openjvs service (services.json:
         declared where it RUNS). READ ONLY: asking for a game only shows it."""
@@ -2716,7 +2742,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 raise RuntimeError((out.strip().splitlines() or ["rc %d" % rc])[-1])
             return out
         try:
-            current = openjvs_gamemap.default_game(read(openjvs_gamemap.CONFIG))
+            rc, mode = self._node_ssh(node, ["cat", node_services.mode_path("openjvs")], timeout=20, connect_timeout=6)
+            current = (mode.strip() if rc == 0 else "") or openjvs_gamemap.default_game(read(openjvs_gamemap.CONFIG))
             rc, out = self._node_ssh(node, ["ls", "-1", openjvs_gamemap.GAMES], timeout=20, connect_timeout=6)
             if rc != 0:
                 raise RuntimeError((out.strip().splitlines() or ["rc %d" % rc])[-1])
@@ -2729,8 +2756,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         rows = openjvs_gamemap.resolve(game, lambda name: read("%s/%s" % (openjvs_gamemap.GAMES, name))) if game else []
         self._send(200, {"node": node, "current": current, "games": games, "game": game, "rows": rows})
 
-    def _handle_service_op(self, node_id, service_id, op):
-        """POST /services/<node>/<service>/<op> -- op is start, stop or restart.
+    def _handle_service_op(self, node_id, service_id, op, mode=""):
+        """POST /services/<node>/<service>/<op>[?mode=<value>] -- op is start, stop or restart;
+        mode is one of the values the service declares, applied by start and restart.
 
         Both the op and the unit are resolved against the node's own declaration, so
         a request can only ever act on a service that node published: the unit name
@@ -2747,13 +2775,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(404, {"ok": False, "error": "node '%s' declares no service '%s'" % (node_id, service_id),
                              "lines": ["ERROR no such service on this node"]})
             return
-        rc, out = self._node_ssh(node_id, node_services.op_argv(service, op),
+        if mode and not node_services.has_mode(service, mode):
+            self._send(400, {"ok": False, "error": "%s declares no mode '%s'" % (service_id, mode),
+                             "lines": ["ERROR no such mode on this service"]})
+            return
+        rc, out = self._node_ssh(node_id, node_services.op_argv(service, op, mode),
                                  timeout=60, connect_timeout=6)
         _, after = self._node_ssh(node_id, node_services.status_argv([service]),
                                   timeout=20, connect_timeout=6)
         state = node_services.parse_status([service], after)[0]["state"]
         lines = [l for l in (out or "").splitlines() if l.strip()]
-        lines.append("%s %s -> %s" % (op, service["unit"], state))
+        shown = " (mode %s)" % mode if mode and op != "stop" else ""
+        lines.append("%s %s%s -> %s" % (op, service["unit"], shown, state))
         ok = (rc == 0) and (state == "inactive" if op == "stop" else state == "active")
         self._send(200, {"ok": ok, "node": node_id, "service": service_id,
                          "op": op, "state": state, "lines": lines})
@@ -2797,8 +2830,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         if parsed.path == "/messages":
             self._handle_post_message()
+        elif parsed.path == "/wiimote/engine":
+            body = self._read_json_body()
+            if body is not None:
+                self._handle_wiimote_engine(body)
         elif len(parts) == 4 and parts[0] == "services":
-            self._handle_service_op(parts[1], parts[2], parts[3])
+            self._handle_service_op(parts[1], parts[2], parts[3],
+                                    (urllib.parse.parse_qs(parsed.query).get("mode") or [""])[0])
         elif parsed.path == "/control/listen":
             self._handle_control_listen()
         elif parsed.path == "/roomba-ai/audio":

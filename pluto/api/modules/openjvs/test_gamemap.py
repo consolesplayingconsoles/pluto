@@ -44,15 +44,19 @@ def test_loop_and_missing_include_are_rows_not_errors():
     assert "unreadable" in gamemap.resolve("broken", read)[0]["output"]
 
 
-def test_repo_virtua_tennis_map():
+def test_repo_default_map():
     games = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..",
                          "nodes", "local", "pi", "openjvs", "games")
 
     def disk(name):
         with open(os.path.join(games, name)) as f:
             return f.read()
-    rows = gamemap.resolve("virtua-tennis", disk)
-    assert ("CONTROLLER_BUTTON_D", "COIN") in [(r["input"], r["output"]) for r in rows]
+    rows = gamemap.resolve("default", disk) if os.path.isfile(os.path.join(games, "generic-shooting")) else []
+    last = {(r["input"], r["controller"]): r["output"] for r in rows}      # OpenJVS: the later line wins
+    assert last[("CONTROLLER_BUTTON_D", "CONTROLLER_1")] == "COIN"
+    assert last[("CONTROLLER_BUTTON_D", "CONTROLLER_2")] == "COIN"
+    assert last[("CONTROLLER_ANALOGUE_X", "CONTROLLER_2")] == "ANALOGUE_3"
+    assert last[("CONTROLLER_BUTTON_C", "CONTROLLER_1")] == "BUTTON_3"
 
 
 if __name__ == "__main__":

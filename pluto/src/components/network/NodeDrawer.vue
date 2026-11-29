@@ -9,6 +9,7 @@ import UiClose from '../ui/UiClose.vue'
 import UiActionRow from '../ui/UiActionRow.vue'
 import UiIconButton from '../ui/UiIconButton.vue'
 import UiButton from '../ui/UiButton.vue'
+import UiModal from '../ui/UiModal.vue'
 import chatConfig from '../../../config/chat.json'
 import consolesConfig from '../../../config/consoles.json'
 
@@ -163,7 +164,8 @@ function nativeAction(action: string, body?: object) {
 // Fetched when the drawer opens and after an op, never polled —
 // a drawer that re-queries six units over SSH on a timer would be a background job
 // nobody asked for. The Refresh button is the manual re-read.
-interface Svc { id: string; unit: string; state: string }
+interface SvcMode { name: string; value: string }
+interface Svc { id: string; unit: string; state: string; modes?: SvcMode[] }
 const services     = ref<Svc[]>([])
 const servicesBusy = ref('')
 // `reset` only on a node change, where the previous node's services must not linger.
@@ -182,12 +184,26 @@ watch(() => props.id, () => loadServices(true), { immediate: true })
 // Each op reports into the same floating terminal as deploys and native actions, so
 // "what did that do" has one home. The state shown comes back from the API, which
 // re-reads the unit AFTER acting — a unit can exit 0 and still fail to stay up.
-function serviceOp(svc: Svc, op: 'start' | 'stop' | 'restart') {
-  const title = `${op[0].toUpperCase()}${op.slice(1)} ${svc.id} on ${props.node.name}`
+// A service that declares modes asks which one before a start or restart.
+const modeAsk = ref<{ svc: Svc; op: 'start' | 'restart' } | null>(null)
+function askOrRun(svc: Svc, op: 'start' | 'restart') {
+  if (svc.modes?.length) modeAsk.value = { svc, op }
+  else serviceOp(svc, op)
+}
+function pickMode(mode: SvcMode) {
+  const ask = modeAsk.value
+  modeAsk.value = null
+  if (ask) serviceOp(ask.svc, ask.op, mode)
+}
+watch(() => props.id, () => { modeAsk.value = null })
+
+function serviceOp(svc: Svc, op: 'start' | 'stop' | 'restart', mode?: SvcMode) {
+  const title = `${op[0].toUpperCase()}${op.slice(1)} ${svc.id} on ${props.node.name}` + (mode ? ` (${mode.name})` : '')
   const startedAt = Date.now()
   servicesBusy.value = svc.id + ':' + op
   emit('native-run', { action: op + '-' + svc.id, title, lines: [`${op} ${svc.unit} on ${props.id}`], ok: null, startedAt })
-  fetch(`${API_BASE}/services/${props.id}/${svc.id}/${op}`, { method: 'POST' })
+  const query = mode ? `?mode=${encodeURIComponent(mode.value)}` : ''
+  fetch(`${API_BASE}/services/${props.id}/${svc.id}/${op}${query}`, { method: 'POST' })
     .then(r => r.json())
     .then(j => {
       const lines: string[] = Array.isArray(j?.lines) ? j.lines : []
@@ -484,16 +500,26 @@ function postCommand(text: string) {
           <span class="nd__svc-state" :class="'is-' + s.state">{{ s.state }}</span>
         </div>
         <div class="nd__svc-ops">
-          <UiButton :disabled="servicesBusy === s.id + ':start'" @click="serviceOp(s, 'start')">Start</UiButton>
+          <UiButton :disabled="servicesBusy === s.id + ':start'" @click="askOrRun(s, 'start')">Start</UiButton>
           <UiButton :disabled="servicesBusy === s.id + ':stop'" @click="serviceOp(s, 'stop')">Stop</UiButton>
-          <UiButton :disabled="servicesBusy === s.id + ':restart'" @click="serviceOp(s, 'restart')">Restart</UiButton>
+          <UiButton :disabled="servicesBusy === s.id + ':restart'" @click="askOrRun(s, 'restart')">Restart</UiButton>
         </div>
       </div>
     </section>
+
+    <UiModal v-if="modeAsk" :title="(modeAsk.op === 'start' ? 'Start ' : 'Restart ') + modeAsk.svc.id + ' in which mode?'" @close="modeAsk = null">
+      <div class="nd__modes">
+        <UiButton v-for="m in modeAsk.svc.modes" :key="m.value" @click="pickMode(m)">{{ m.name }}</UiButton>
+      </div>
+      <template #actions>
+        <UiButton @click="modeAsk = null">Cancel</UiButton>
+      </template>
+    </UiModal>
   </aside>
 </template>
 
 <style scoped>
+.nd__modes { display: flex; flex-direction: column; gap: var(--sp-2); }
 .nd {
   position: absolute;
   top: 0; right: 0; bottom: 0;

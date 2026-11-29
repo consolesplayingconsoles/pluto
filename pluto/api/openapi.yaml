@@ -91,6 +91,9 @@ paths:
         - { name: source, in: path, required: true, schema: { type: string } }
         - { name: target, in: path, required: true, schema: { type: string } }
       responses: { '200': { description: Mapping }, '404': { description: no mapping } }
+  /wiimote/engine:
+    get: { tags: [control], summary: The Pi's Wii Remote engine status (passed through), responses: { '200': { description: Status }, '502': { description: Engine unreachable } } }
+    post: { tags: [control], summary: Wii Remote engine action (pair / stop / session), responses: { '200': { description: Status }, '502': { description: Engine unreachable } } }
   /services/{node}:
     get:
       tags: [services]
@@ -106,6 +109,7 @@ paths:
         - { name: node, in: path, required: true, schema: { type: string } }
         - { name: service, in: path, required: true, schema: { type: string } }
         - { name: op, in: path, required: true, schema: { type: string, enum: [start, stop, restart] } }
+        - { name: mode, in: query, required: false, schema: { type: string }, description: one of the service's declared mode values (start and restart) }
       responses:
         '200': { description: Result and the state the unit ended in }
         '400': { description: unknown op }

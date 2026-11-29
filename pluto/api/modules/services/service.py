@@ -12,15 +12,39 @@ both live on the pi, so both are pi services.
 An entry is an id and the systemd unit it names. Nothing describes what a service
 does: systemd already holds that, and a second copy here would only go stale.
 
+A service may also declare MODES it can be started in: "modes": [{"name": shown,
+"value": passed}]. Starting or restarting it in a mode writes the value to
+mode_path(id) on the node (under /run, so a reboot forgets it) and restarts the
+unit; the unit's own ExecStart reads that file and decides what the value means.
+
 This module does no I/O of its own. It builds the shell one-liners and parses their
 output; the caller supplies the SSH runner, so the same code works for any node.
 """
 
 import json
 import os
+import re
 
 # systemctl verbs we expose. Anything else is rejected before it reaches a node.
 OPS = ("start", "stop", "restart")
+
+# an id lands in a file name and a mode value in a unit's command line: plain words only
+_WORD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+
+def mode_path(service_id):
+    """The file on the node that holds the mode a service was last started in."""
+    return "/run/cpc-service-%s" % service_id
+
+
+def _modes(entry):
+    out = []
+    for m in (entry.get("modes") or []):
+        name = (m.get("name") or "").strip()
+        value = (m.get("value") or "").strip()
+        if name and _WORD.match(value):
+            out.append({"name": name, "value": value})
+    return out
 
 
 def services_path(base_dir, node_id):
@@ -48,7 +72,10 @@ def load(base_dir, node_id):
         sid = (entry.get("id") or "").strip()
         if not unit or not sid:
             continue
-        out.append({"id": sid, "unit": unit})
+        svc = {"id": sid, "unit": unit}
+        if _WORD.match(sid) and _modes(entry):
+            svc["modes"] = _modes(entry)
+        out.append(svc)
     return out
 
 
@@ -82,7 +109,19 @@ def parse_status(services, out):
     return [dict(s, state=states.get(s["unit"], "unknown")) for s in services]
 
 
-def op_argv(service, op):
+def has_mode(service, value):
+    return any(m["value"] == value for m in service.get("modes") or [])
+
+
+def op_argv(service, op, mode=""):
     """argv for one start/stop/restart. Root is required for all three; the nodes
-    already allow passwordless sudo, which is how the SD and deploy paths work."""
+    already allow passwordless sudo, which is how the SD and deploy paths work.
+    With a mode (one the service declares), start and restart both write it to
+    mode_path and RESTART: starting a unit that already runs would do nothing, and
+    the mode would not apply."""
+    if mode and op != "stop":
+        if not has_mode(service, mode):
+            raise ValueError("%s declares no mode '%s'" % (service["id"], mode))
+        return ["sudo", "sh", "-c", 'echo "$1" > "$2" && systemctl restart "$3"',
+                "_", mode, mode_path(service["id"]), service["unit"]]
     return ["sudo", "systemctl", op, service["unit"]]

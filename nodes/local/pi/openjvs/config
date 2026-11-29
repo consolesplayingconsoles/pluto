@@ -3,7 +3,7 @@
 
 # Setup the default game to emulate
 # Use ROTARY for the rotary controller on the HAT
-DEFAULT_GAME virtua-tennis
+DEFAULT_GAME default
 
 # Setup which IO to emulate by default
 EMULATE sega-type-1

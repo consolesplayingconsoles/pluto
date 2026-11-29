@@ -14,6 +14,7 @@ import ControlLayout from './ControlLayout.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiStatusDot from '../ui/UiStatusDot.vue'
 import UiBattery from '../ui/UiBattery.vue'
+import { API_BASE } from '../../composables/useNodes'
 
 const props = defineProps<{
   active: boolean
@@ -25,7 +26,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'drive-error': [string] }>()
 
-const ENGINE_PORT = 7750
 
 interface Remote { addr: string; name: string; battery: number | null }
 interface Status {
@@ -59,8 +59,8 @@ const connected = computed(() => remotes.value.length > 0)
 const calibrating = computed(() => calStep.value !== null)
 const noTarget = computed(() => !props.target || props.target === 'none')
 
-function piIp(): string { return (props.nodes?.['pi'] as any)?.ip || '' }
-function engineUrl(): string { return `http://${piIp()}:${ENGINE_PORT}/engine` }
+// Through Pluto's API, not straight to the Pi: the browser only has to reach the API.
+const ENGINE_URL = `${API_BASE}/wiimote/engine`
 
 function apply(s: Status | null) {
   if (!s || s.ok === false) return
@@ -82,15 +82,13 @@ function apply(s: Status | null) {
 }
 
 async function engine(action?: Action, extra: Record<string, unknown> = {}): Promise<Status | null> {
-  const ip = piIp()
-  if (!ip) { emit('drive-error', 'Wii Remote: no Pi node address'); return null }
   try {
     const r = action
-      ? await fetch(engineUrl(), {
+      ? await fetch(ENGINE_URL, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action, ...extra }), signal: AbortSignal.timeout(6000),
         })
-      : await fetch(engineUrl(), { signal: AbortSignal.timeout(4000) })
+      : await fetch(ENGINE_URL, { signal: AbortSignal.timeout(4000) })
     const j = (await r.json().catch(() => null)) as Status | null
     if (j && j.ok === false && j.error) emit('drive-error', 'Wii Remote: ' + j.error)
     return j

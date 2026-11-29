@@ -1,0 +1,86 @@
+--- a/src/controller/input.c
++++ b/src/controller/input.c
+@@ -4,6 +4,7 @@
+  */
+ 
+ #include <stdio.h>
++#include <limits.h>
+ #include <string.h>
+ #include <stdlib.h>
+ #include <fcntl.h>
+@@ -619,6 +620,34 @@
+     return JVS_INPUT_STATUS_SUCCESS;
+ }
+ 
++#define MAX_WIIMOTES 8
++
++/* A Wii Remote's player number. One remote exposes several event devices (buttons, IR,
++ * accelerometer) that share one HID parent in sysfs and have no unique id of their own, so
++ * the parent is what tells two remotes apart: same parent, same number. */
++static int wiimoteNumber(const char *path, char ids[][MAX_PATH_LENGTH], int *count)
++{
++    char link[MAX_PATH_LENGTH];
++    char parent[PATH_MAX] = "";
++    const char *event = strrchr(path, '/');
++
++    snprintf(link, sizeof(link), "/sys/class/input/%s/device/device", event ? event + 1 : path);
++    if (realpath(link, parent) == NULL)
++        parent[0] = 0;
++
++    for (int i = 0; i < *count; i++)
++    {
++        if (strncmp(ids[i], parent, MAX_PATH_LENGTH - 1) == 0)
++            return i + 1;
++    }
++
++    if (*count == MAX_WIIMOTES)
++        return MAX_WIIMOTES;
++
++    snprintf(ids[*count], MAX_PATH_LENGTH, "%.*s", MAX_PATH_LENGTH - 1, parent);
++    return ++(*count);
++}
++
+ /**
+  * Initialise all of the input devices and start the threads
+  * 
+@@ -652,6 +681,11 @@
+     }
+ 
+     int playerNumber = 1;
++
++    /* Wii Remotes are numbered apart from every other controller, so that remote 1 shares
++     * player 1 with pad 1 and remote 2 shares player 2 with pad 2. */
++    char wiimoteIds[MAX_WIIMOTES][MAX_PATH_LENGTH];
++    int wiimoteCount = 0;
+ 
+     for (int i = 0; i < deviceList->length; i++)
+     {
+@@ -711,8 +745,11 @@
+             }
+         }
+ 
++        int isWiimote = strcmp(deviceName, WIIMOTE_DEVICE_NAME) == 0; /* the IR device was renamed above */
++        int number = isWiimote ? wiimoteNumber(device->path, wiimoteIds, &wiimoteCount) : playerNumber;
++
+         EVInputs evInputs = {0};
+-        if (!processMappings(&inputMappings, &outputMappings, &evInputs, (ControllerPlayer)playerNumber))
++        if (!processMappings(&inputMappings, &outputMappings, &evInputs, (ControllerPlayer)number))
+         {
+             debug(0, "Error: Failed to process the mapping for %s\n", deviceList->devices[i].name);
+             continue;
+@@ -725,11 +762,12 @@
+         }
+         else
+         {
+-            startThread(&evInputs, device->path, strcmp(device->name, WIIMOTE_DEVICE_NAME_IR) == 0, playerNumber, jvsIO);
++            startThread(&evInputs, device->path, strcmp(device->name, WIIMOTE_DEVICE_NAME_IR) == 0, number, jvsIO);
+             if (strcmp(deviceList->devices[i].name, AIMTRAK_DEVICE_NAME_REMAP_OUT_SCREEN) != 0 && strcmp(deviceList->devices[i].name, AIMTRAK_DEVICE_NAME_REMAP_JOYSTICK) != 0 && strcmp(deviceList->devices[i].name, WIIMOTE_DEVICE_NAME_IR) != 0)
+             {
+-                debug(0, "  Player %d:\t\t%s%s\n", playerNumber, deviceName, specialMap);
+-                playerNumber++;
++                debug(0, "  Player %d:\t\t%s%s\n", number, deviceName, specialMap);
++                if (!isWiimote)
++                    playerNumber++;
+             }
+         }
+     }

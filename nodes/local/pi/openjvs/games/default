@@ -1,0 +1,7 @@
+# The one map: two players, each on a pad (lever, BUTTON_1..3, coin on Y) or a Wii Remote (aim on the
+# analogue channels, coin on PLUS). Which controller is which player: build.sh's numbering patch.
+# Later lines win, so the two coin lines replace generic's BUTTON_4.
+INCLUDE generic-shooting
+
+CONTROLLER_BUTTON_D CONTROLLER_1 COIN PLAYER_1
+CONTROLLER_BUTTON_D CONTROLLER_2 COIN PLAYER_2
