@@ -1603,6 +1603,36 @@ def test_gdemu_same_copy_is_told_by_its_name_never_by_its_serial():
     assert not same("Virtua Tennis (USA)", "")
 
 
+def test_gdemu_replace_leaves_alone_only_the_tracks_that_hash_the_same_whole():
+    """A track on the card with the new file's size and whole-file md5 is not sent again; a different
+    one, one of another size, one the card cannot hash, a source off this machine, or a card with no
+    md5 word is written whole like any other. Nothing is ever patched in place."""
+    import hashlib
+    with tempfile.TemporaryDirectory() as tmp:
+        def make(name, data):
+            p = os.path.join(tmp, name)
+            with open(p, "wb") as f:
+                f.write(data)
+            return p
+        same, changed, longer = make("a.bin", b"same" * 100), make("b.bin", b"new!" * 100), make("c.bin", b"long" * 100)
+        on_card = {"02/track01.bin": b"same" * 100, "02/track02.bin": b"old!" * 100, "02/track03.bin": b"lon" * 100}
+        asked = []
+
+        def md5(name, size):
+            asked.append(name)
+            data = on_card[name]
+            return hashlib.md5(data).hexdigest() if len(data) == size else None
+        card = {"md5": md5}
+        wanted = [(same, "02/track01.bin"), (changed, "02/track02.bin"), (longer, "02/track03.bin"),
+                  ("lab:/roms/d.bin", "02/track04.bin"), (same, "02/track05.bin")]
+        have = {"02/track01.bin", "02/track02.bin", "02/track03.bin", "02/track04.bin"}   # 05 is not on the card
+        said = []
+        assert send._gdemu_unchanged(card, have, wanted, said.append) == {"02/track01.bin"}
+        assert asked == ["02/track01.bin", "02/track02.bin", "02/track03.bin"]     # no read of what cannot match
+        assert len(said) == 1 and "track01.bin" in said[0]
+        assert send._gdemu_unchanged({}, have, wanted, said.append) == set()      # a card that cannot hash sends everything
+
+
 def test_gdemu_repair_drops_the_slots_it_is_given_and_closes_the_gaps():
     """A delete (or a send that replaced a copy) drops whole slots; the rest move down, 01 never goes."""
     files = ["01/disc.gdi", "02/disc.gdi", "03/disc.gdi", "04/disc.gdi", "05/disc.gdi"]

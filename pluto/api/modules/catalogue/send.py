@@ -35,6 +35,8 @@ The caller (the API) never branches on the kind: it hands the plan to STRATEGIES
 
 Pure stdlib, 3.6-safe, ASCII only.
 """
+import hashlib
+import os
 import re
 import threading
 
@@ -726,11 +728,12 @@ def _gdemu_locked(p, ctx, card, lines, emit):
                 p["skipped"].append({"game": c["name"], "why": "GDEMU takes .gdi and .cdi, not %s" % ext})
                 continue
             same = [s for s in slots if s != int(GDEMU_MENU) and gdemu_same_copy(c["name"], slot_names.get(s, ""))]
+            replacing, keep = False, set()
             if same:
                 slot = same[-1]                       # the newest of them keeps its number; the others go after the copy
                 dupes.extend(s for s in same[:-1] if s not in dupes)
                 emit("slot %02d already holds %s: replacing it" % (slot, slot_names[slot]))
-                card["clear"](slot)
+                replacing = True                      # cleared below, once the new tracks are known
             else:
                 slot = max(slots) + 1
                 if slot > GDEMU_MAX_SLOT:
@@ -744,12 +747,20 @@ def _gdemu_locked(p, ctx, card, lines, emit):
                 ip_file, sector = gdi_ipbin_track(text)
                 ip_src = next(m[0] for m in members[1:] if m[1] == ip_file)
                 ip = ctx["read_src"](ip_src, 16 if sector == 2352 else 0, 0x100)
-                for member, filename, _ in members[1:]:
-                    card["put"](member, d + rename[filename])
-                card["put_bytes"](gdi.encode("ascii"), d + "disc.gdi")
+                wanted = [(member, d + rename[filename]) for member, filename, _ in members[1:]]
             else:
                 ip = ctx["find_ipbin"](src)
-                card["put"](src, d + "disc.cdi")
+                wanted = [(src, d + "disc.cdi")]
+            if replacing:
+                # a track already on the card whose whole file hashes the same as the new one is left alone;
+                # every other file of the slot goes, and what is written is written whole, never patched
+                keep = _gdemu_unchanged(card, have, wanted, emit)
+                card["clear"](slot, [n.rsplit("/", 1)[-1] for n in keep]) if keep else card["clear"](slot)
+            for member, name in wanted:
+                if name not in keep:
+                    card["put"](member, name)
+            if ext == ".gdi":
+                card["put_bytes"](gdi.encode("ascii"), d + "disc.gdi")
             fields = ipbin_fields(ip)
             card["put_bytes"](c["name"].encode("utf-8"), d + "name.txt")
             card["put_bytes"](fields["serial"].encode("ascii"), d + "serial.txt")
@@ -782,6 +793,37 @@ def _gdemu_locked(p, ctx, card, lines, emit):
             emit(line)
     emit("copied %d game%s" % (copied, "" if copied == 1 else "s"))
     return {"status": "done", "count": copied, "lines": lines}
+
+
+def _md5_file(path):
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _gdemu_unchanged(card, have, wanted, emit):
+    """Of the files a send is about to write into a slot that already holds the game: the names
+    whose copy on the card is byte-for-byte the new one (same size, same whole-file md5), which
+    need not cross the network again. Only a source on this machine is compared; any doubt
+    (no md5 word on the card, a name that is not there, a size that differs, an md5 that cannot
+    be read) leaves the file to be written whole like any other."""
+    if "md5" not in card:
+        return set()
+    same = set()
+    for src, name in wanted:
+        if name not in have or not os.path.isfile(src):
+            continue
+        size = os.path.getsize(src)
+        try:
+            on_card = card["md5"](name, size)
+        except NotAvailable:
+            on_card = None
+        if on_card and on_card == _md5_file(src):
+            emit("  %s is already on the card, unchanged: not sent again" % name.rsplit("/", 1)[-1])
+            same.add(name)
+    return same
 
 
 def _gdemu_drop(card, slots):

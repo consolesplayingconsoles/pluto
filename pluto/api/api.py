@@ -5910,11 +5910,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
             card["remove"] = remove_slot
 
             # Repair's own words (send.gdemu_repair): a whole slot folder, by number only.
-            def clear(slot):
-                rc, out = ssh_sh(host, '[ -d "$1" ] || { echo "no slot $1 on the card"; exit 4; }; sudo rm -rf -- "$1"',
-                                 "%s/%02d" % (base, slot))
+            def clear(slot, keep=()):
+                # keep: file names inside the slot that stay (tracks the card already holds unchanged)
+                rc, out = ssh_sh(host, '[ -d "$1" ] || { echo "no slot $1 on the card"; exit 4; }; '
+                                       'if [ $# -eq 1 ]; then sudo rm -rf -- "$1"; exit; fi; '
+                                       'cd "$1" || exit 4; shift; '
+                                       'for f in * .[!.]*; do [ -e "$f" ] || continue; '
+                                       'for k in "$@"; do [ "$f" = "$k" ] && continue 2; done; '
+                                       'sudo rm -rf -- "$f"; done',
+                                 "%s/%02d" % (base, slot), *keep)
                 if rc != 0:
                     raise catalogue_send.NotAvailable("could not delete slot %02d: %s" % (slot, out.strip()[-200:]))
+
+            def card_md5(name, size):
+                """md5 of a file on the card read from the card itself (caches dropped), or None when
+                the file is not exactly `size` bytes: no point reading a gigabyte that cannot match."""
+                rc, out = ssh_sh(host, '[ "$(sudo stat -c %s "$1")" = "$2" ] || exit 6; sync; '
+                                       'echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null; sudo md5sum "$1"',
+                                 base + "/" + name, str(size))
+                return out.split()[0] if rc == 0 and out.split() else None
 
             def move(old, new):
                 rc, out = ssh_sh(host, '[ -d "$1" ] || { echo "no slot $1 on the card"; exit 4; }; '
@@ -5932,7 +5946,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if rc != 0:
                     raise catalogue_send.NotAvailable("could not clean the card: %s" % out.strip()[-200:])
                 return [l[2:] for l in out.splitlines() if l.startswith("./")]
-            card.update(clear=clear, move=move, clean_mac=clean_mac)
+            card.update(clear=clear, move=move, clean_mac=clean_mac, md5=card_md5)
         return card
 
     # Archive readers a send can use: .zip from the stdlib, .7z through the 7z command when
