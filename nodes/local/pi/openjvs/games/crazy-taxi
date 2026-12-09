@@ -1,10 +1,27 @@
-# Generic mapping file for outrun games
-# Author: RedOne87
-
-# Include the generic mapping file for driving games
+# Crazy Taxi (NAOMI), laid out as on a Dreamcast pad, for the game with the pad layer
+# (nodes/local/naomi/homebrew/mods/crazy-taxi/layers/pad: its src/pad.h has the same table).
+# A wheel keeps the arcade game's own controls: wheel, pedals, and the lever or paddles on up/down.
+#
+#   pad                   JVS player 1          in the car                out of it
+#   A, B                  BUTTON_1, 2           drive, reverse gear       the mod's
+#   X, Y                  BUTTON_3, 4           next camera, -            the mod's
+#   L, R (buttons)        BUTTON_5, 6           brake, accelerator        the mod's
+#   d-pad left, right     LEFT, RIGHT           -                         tools
+#   d-pad up, down        BUTTON_7, 8           -                         modes
+#   bumpers / paddles     UP, DOWN              gears (as a lever)        -
+#   stick X / wheel       first analogue        steering                  turn
+#   accelerator, brake    second, third         the pedals                R, L
+#   stick Y               fourth analogue       -                         walk
+#
+# Later lines win. generic-driving gives the system buttons, start, A..F on BUTTON_1..6, the
+# bumpers on up/down and the three driving channels (ANALOGUE_1 is the first channel).
 INCLUDE generic-driving
 
-# Gear up: 1P Up
-CONTROLLER_BUTTON_RIGHT_BUMPER CONTROLLER_1 BUTTON_UP PLAYER_1
-# Gear Down: 1P Up
-CONTROLLER_BUTTON_LEFT_BUMPER CONTROLLER_1 BUTTON_DOWN PLAYER_1
+# The d-pad's up and down are not the gears here: up/down belong to a lever, which is always in
+# one of its two positions. BUTTON_8 needs an I/O with 14 switches a player (sega-type-3);
+# sega-type-1 has 13 and stops at BUTTON_7.
+CONTROLLER_BUTTON_UP CONTROLLER_1 BUTTON_7 PLAYER_1
+CONTROLLER_BUTTON_DOWN CONTROLLER_1 BUTTON_8 PLAYER_1
+
+# The stick's Y, on a channel the arcade game never reads
+CONTROLLER_ANALOGUE_Y CONTROLLER_1 ANALOGUE_4

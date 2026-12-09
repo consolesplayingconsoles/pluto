@@ -26,3 +26,7 @@
 	path = pluto-pico-hub/firmware/gp2040-ce
 	url = https://github.com/consolesplayingconsoles/GP2040-CE.git
 	ignore = all
+[submodule "nodes/local/naomi/homebrew"]
+	path = nodes/local/naomi/homebrew
+	url = https://github.com/consolesplayingconsoles/naomi-homebrew.git
+	ignore = all

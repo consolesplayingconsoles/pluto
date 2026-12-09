@@ -4598,6 +4598,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
         tar.wait()
         if r.returncode or tar.returncode:
             raise catalogue_send.NotAvailable("copy to Batocera failed: %s" % (r.stdout or "").strip()[-300:])
+        # the disc: the decomp's GDI is the Lab's path, <ROMS_PATH>/<system>/roms/<game>; on the box the same game is
+        # <its roms folder>/<system>/<game>. Written to the port's .env there, which Play reads; nothing checks the disc is there
+        gdi = os.path.expanduser(homebrew._parse_env(os.path.join(self._repo_root(), item["path"], ".env")).get("GDI") or "")
+        roms = os.path.expanduser((self.__class__.config.get("ROMS_PATH") or "").strip())
+        parts = os.path.relpath(gdi, roms).split(os.sep) if gdi and roms else []
+        if len(parts) > 2 and parts[0] != ".." and parts[1] == "roms":
+            on_box = "/".join([catalogue.BATOCERA_ROMS, parts[0]] + parts[2:])
+            rc, o = self._node_ssh(self.PORT_NODE, ["sh", "-c", 'printf "GDI=%s\\n" "$2" >"$1/.env"', "_", box, on_box],
+                                   timeout=30, connect_timeout=10)
+            if rc != 0:
+                raise catalogue_send.NotAvailable("could not write %s/.env on Batocera: %s" % (box, (o or "").strip()[-300:]))
+            emit("line", "the disc on Batocera: %s" % on_box)
         emit("line", "on Batocera: %s/%s" % (box, exe))
 
     def _launch_port(self, item):
@@ -4612,6 +4624,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         script = (self._BATOCERA_QUIT +
                   '[ -f "$1/port.pid" ] && kill "$(cat "$1/port.pid")" 2>/dev/null; sleep 0.5; '
                   '[ -x "$1/$2" ] || { echo "the port is not on Batocera yet: run Build first"; exit 1; }; '
+                  # the disc: the port's .env on the box (written by the copy step)
+                  'g=$(sed -n "s/^GDI=//p" "$1/.env" 2>/dev/null); [ -n "$g" ] && export GDI="$g"; '
                   'cd "$1" && DISPLAY=:0 PORT_BOOT_LOG=1 PORT_DEBUG_TA=1 nohup "$1/$2" --data "$1/data" >"$1/port.log" 2>&1 </dev/null & '
                   'echo $! >"$1/port.pid"; echo started')
         rc, out = self._node_ssh(self.PORT_NODE, ["sh", "-c", script, "_", box, exe], timeout=60, connect_timeout=10)

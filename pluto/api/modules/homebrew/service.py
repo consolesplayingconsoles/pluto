@@ -633,6 +633,17 @@ echo "##OUTPUT:$PWD/build/disc-cbuild/$(basename "$GDI")"
 """
 
 
+# The same for an arcade decomp, whose game is a cart image and not a disc (the NAOMI Crazy Taxi): its Makefile has a `cart`
+# target in place of `disc`, and CART in its .env names the player's own cart image.
+_CART_BUILD = """set -eu
+[ -f .env ] && . ./.env
+: "${CART:?CART is not set: put CART=\\"/path/to/your original cart image\\" in the .env of this decomp (%(env)s)}"
+echo "##STEP:build"
+make cart CART="$CART"
+echo "##OUTPUT:$PWD/build/cart-cbuild/$(basename "$CART")"
+"""
+
+
 # A decomp's native port (the Virtua Tennis way: port/runtime/ and the step-10 tools): the game's C
 # built into a Linux program in the decomp's build container (PORT_IMAGE in its .env), then every
 # file of the player's own disc (GDI) into the folder the program reads. Pluto then copies both to
@@ -643,8 +654,10 @@ _PORT_BUILD = """set -eu
 : "${PORT_IMAGE:?PORT_IMAGE is not set: put PORT_IMAGE=\\"<the port build container>\\" in the .env of this decomp (%(env)s)}"
 echo "##STEP:build"
 set -o pipefail
+# --keep-objects: only the files changed since the last build are compiled again (a full build: the same line without it,
+# from a terminal)
 # the program is named after your disc image (GDI; native_build.py's last line: link: build/native/<its name>)
-docker run --rm -v "$PWD":/work -w /work "$PORT_IMAGE" python3 tools/10-port/native_build.py 2>&1 | while IFS= read -r l; do
+docker run --rm -v "$PWD":/work -w /work "$PORT_IMAGE" python3 tools/10-port/native_build.py --keep-objects 2>&1 | while IFS= read -r l; do
     echo "$l"
     case "$l" in "link: "*) echo "##OUTPUT:$PWD/${l#link: }" ;; esac
 done
@@ -671,13 +684,20 @@ def _port_item(repo_root, node, game, name, folder):
     return it
 
 
-def _decomp_buildable(folder):
-    """Whether a decomp can make a disc: its Makefile has the template's `disc` target."""
+def _decomp_target(folder):
+    """What a decomp's Build makes: "disc" (its Makefile has the template's `disc` target), "cart" (a `cart` target, an arcade
+    decomp) or None. A Makefile with both builds the disc."""
     try:
         with open(os.path.join(folder, "Makefile"), encoding="utf-8", errors="replace") as f:
-            return any(line.startswith("disc:") for line in f)
+            starts = {line.split(":", 1)[0] for line in f if ":" in line}
     except OSError:
-        return False
+        return None
+    return "disc" if "disc" in starts else "cart" if "cart" in starts else None
+
+
+def _decomp_buildable(folder):
+    """Whether a decomp can make a disc or a cart image (_decomp_target)."""
+    return _decomp_target(folder) is not None
 
 
 def _dirs(parent):
@@ -766,7 +786,7 @@ def _write_env(env_path, values):
 def start(repo_root, item, action):
     """Start an action; returns the Popen (stdout = merged output) or raises RuntimeError."""
     if action not in item["actions"]:
-        raise RuntimeError("no %s for %s" % (("build (a recomp needs build.sh and run.sh)" if item.get("recomp") else "build (no disc target in its Makefile)") if item["kind"] == "decomps" else action + ".sh", item["id"]))
+        raise RuntimeError("no %s for %s" % (("build (a recomp needs build.sh and run.sh)" if item.get("recomp") else "build (no disc or cart target in its Makefile)") if item["kind"] == "decomps" else action + ".sh", item["id"]))
     folder = os.path.join(repo_root, item["path"])
     env = os.environ.copy()
     env["PATH"] = "/usr/local/bin:/opt/homebrew/bin:" + env.get("PATH", "")   # docker/colima when launched outside a login shell
@@ -776,7 +796,8 @@ def start(repo_root, item, action):
     if item.get("port"):                                       # the native port's build above
         cmd = ["bash", "-c", _PORT_BUILD % {"env": os.path.join(item["path"], ".env")}]
     elif item["kind"] == "decomps" and not item.get("recomp"):   # no build.sh of its own: the disc build above
-        cmd = ["bash", "-c", _DECOMP_BUILD % {"env": os.path.join(item["path"], ".env")}]
+        script = _CART_BUILD if _decomp_target(folder) == "cart" else _DECOMP_BUILD
+        cmd = ["bash", "-c", script % {"env": os.path.join(item["path"], ".env")}]
     else:
         pid = _orphan(folder, action)
         if pid:

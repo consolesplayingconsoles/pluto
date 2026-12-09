@@ -49,7 +49,7 @@
     "ps3":            { "brand": "Sony", "name": "PlayStation 3", "icon": "ps3", "thumbnails": "Sony_-_PlayStation_3", "thumbnailsFallback": ["SNK_-_Neo_Geo"] },
     "ps4":            { "brand": "Sony", "name": "PlayStation 4" },
     "ps5":            { "brand": "Sony", "name": "PlayStation 5", "icon": "ps5" },
-    "naomi":          { "brand": "Sega", "name": "Naomi", "icon": "naomi", "thumbnails": "Sega_-_Naomi", "thumbnailsFallback": ["Sega_-_Dreamcast"], "emulator": "flycast" },
+    "naomi":          { "brand": "Sega", "name": "Naomi", "icon": "naomi", "thumbnails": "Sega_-_Naomi", "thumbnailsFallback": ["Sega_-_Dreamcast"], "emulator": "flycast-naomi" },
     "xbox360":        { "brand": "Microsoft", "name": "Xbox 360" },
     "gamecube":       { "brand": "Nintendo", "name": "GameCube", "icon": "gamecube", "thumbnails": "Nintendo_-_GameCube", "emulator": "dolphin", "extensions": [".iso", ".cso", ".ciso", ".gcm", ".gcz"] },
     "megacd":         { "brand": "Sega", "name": "Mega-CD", "icon": "megacd", "thumbnails": "Sega_-_Mega-CD_-_Sega_CD" },
@@ -96,6 +96,7 @@
     "retroarch-vflash": { "name": "RetroArch (FlashEm)", "app": "RetroArch", "newInstance": true, "args": ["-L", "~/Library/Application Support/RetroArch/cores/flashem_libretro.dylib", "--appendconfig", "{repo}/nodes/local/vflash/homebrew/retroarch.cfg", "{rom}"] },
     "retroarch-megadrive": { "name": "RetroArch (Genesis Plus GX)", "app": "RetroArch", "args": ["-L", "~/Library/Application Support/RetroArch/cores/genesis_plus_gx_libretro.dylib", "{rom}"] },
     "flycast": { "name": "Flycast", "app": "Flycast", "args": ["{rom}"] },
+    "flycast-naomi": { "name": "Flycast", "app": "/bin/sh", "args": ["{repo}/nodes/local/naomi/scripts/play.sh", "{rom}"] },
     "dolphin": { "name": "Dolphin", "app": "Dolphin", "args": ["-b", "-e", "{rom}"] },
     "mgba":    { "name": "mGBA",    "app": "mGBA",    "args": ["{rom}"] },
     "ppsspp":  { "name": "PPSSPP",  "app": "PPSSPPSDL", "args": ["{rom}"] }
