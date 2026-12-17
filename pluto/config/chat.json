@@ -1,0 +1,30 @@
+{
+  "_comment": "Shared CLIENT-SIDE chat config -- single source of truth. Imported by the Vue app (build-time) and read by api.py, which inlines the relevant slice into the barebones Wii page at serve time. NON-SECRET ONLY: secrets like API keys live server-side in api.py / .env, never here. Model: EVERY node is taggable (@handle, default = node key; `mentions.handles` overrides). A node's `nodeActions` are an explicit verb substep after the tag (consequential actions are never auto-fired). claude is conversational (no verbs -- you just talk to it). Unbuilt or unconfigured actions get an out-of-office reply server-side (api.py), the way claude's broke-mode gag does.",
+  "mentions": {
+    "base": ["@here", "@everyone"],
+    "handles": { "dreame": "l40" }
+  },
+  "nodeActions": {
+    "gba": [
+      { "verb": "open-link", "url": "https://flubbaofward.github.io/NGPGBA/Builder.html", "desc": "NGPGBA ROM Builder", "credit": "FluBBaOfWard" },
+      { "verb": "run-script", "script": "eject-gba", "desc": "Eject GBA SD card" }
+    ],
+    "dreame": [
+      { "verb": "status", "desc": "report state (read-only)" },
+      { "verb": "locate", "desc": "beep so you can find it" },
+      { "verb": "clean",  "desc": "start cleaning" },
+      { "verb": "dock",   "desc": "return to charge" },
+      { "verb": "stop",   "desc": "stop / park in place" }
+    ],
+    "dropbox": [
+      { "verb": "cloud", "desc": "list cloud saves for a console", "pick": "console" }
+    ],
+    "substack": [
+      { "verb": "post", "desc": "write & broadcast to substack", "multiline": true }
+    ],
+    "megadrive": [
+      { "verb": "text", "desc": "print a message on the console", "multiline": true }
+    ]
+  },
+  "emojis": [":)", ":(", ":|", ":D", ":'(", ">:(", "+1", "-1", "<3", "X_X", "O_O", "\\o/", "gg", "lol", "rip", "ugh", "zzz", "ngl", ":P", "..."]
+}

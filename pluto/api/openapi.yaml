@@ -1,0 +1,443 @@
+openapi: 3.0.3
+info:
+  title: Pluto API
+  version: 0.1.0
+  description: >
+    The Pluto dashboard's HTTP API (stdlib http.server) -- the control plane for
+    the CPC network: node roster + topology, chat, the Control/Guide-Dog drive
+    pipeline, the Vision (Lens) feed, the Dreamcast translation workbench, and the
+    per-node deploy engine. Terse on purpose: this documents the route SURFACE
+    (kept honest by scripts/check_openapi_drift.py vs API_ROUTES in api.py);
+    request/response schemas are intentionally light.
+servers:
+  # Relative: "Try it out" targets the same origin you loaded /docs from (the Lab
+  # in dev, the C2 in prod) -- no host variable to type, right host automatically.
+  - url: /
+    description: This Pluto (same origin as the docs page)
+tags:
+  - { name: chat }
+  - { name: nodes }
+  - { name: deploy }
+  - { name: homebrew, description: 'Mods / Games / Tools tabs: build, run and deploy projects found under nodes/local/<node>/homebrew' }
+  - { name: mappings }
+  - { name: control }
+  - { name: google }
+  - { name: translate }
+  - { name: catalogue }
+  - { name: docs }
+paths:
+  /retro:
+    get: { tags: [chat], summary: Barebones retro-console chat page (HTML), responses: { '200': { description: HTML } } }
+  /kindle:
+    get: { tags: [control], summary: Zero-JS retro capture-frame viewer for e-ink browsers (HTML), responses: { '200': { description: HTML } } }
+  /roomba-ai:
+    get: { tags: [control], summary: Handset page for the roomba AI node (HTML, Gecko 28 safe), responses: { '200': { description: HTML } } }
+  /roomba-ai/state:
+    get: { tags: [control], summary: AI mode session state the handset polls, responses: { '200': { description: Session state } } }
+  /roomba-ai/face:
+    get: { tags: [control], summary: Latest face frame as a plain JPEG (fallback for browsers that cannot hold an MJPEG stream), responses: { '200': { description: Frame }, '204': { description: No frame yet } } }
+    post: { tags: [control], summary: Face frame (JPEG) shown on the handset in chat mode, responses: { '200': { description: Accepted }, '409': { description: No live session }, '413': { description: Frame size out of range } } }
+  /roomba-ai/face/stream:
+    get: { tags: [control], summary: Face frames as MJPEG (multipart/x-mixed-replace) for the handset, responses: { '200': { description: Stream } } }
+  /roomba-ai/voice/pcm:
+    post: { tags: [control], summary: Pluto mic PCM block bound for the handset speaker (16k mono s16le), responses: { '200': { description: Accepted }, '409': { description: No live session }, '413': { description: Block out of range } } }
+  /roomba-ai/voice/live:
+    get: { tags: [control], summary: Pluto's mic as a continuous WAV stream for the handset, responses: { '200': { description: Audio stream } } }
+  /roomba-ai/audio/pcm:
+    post: { tags: [control], summary: Live mic PCM block from the handset (16k mono s16le, chat mode), responses: { '200': { description: Accepted }, '409': { description: No live session }, '413': { description: Block out of range } } }
+  /roomba-ai/audio/live:
+    get: { tags: [control], summary: The handset's mic as a continuous WAV stream, responses: { '200': { description: Audio stream } } }
+  /roomba-ai/audio/next:
+    get: { tags: [control], summary: Oldest captured clip from the handset, consumed on read, responses: { '200': { description: Audio }, '204': { description: Nothing waiting } } }
+  /roomba-ai/audio:
+    post: { tags: [control], summary: Captured audio chunk from the handset (Ogg/Opus), responses: { '200': { description: Accepted }, '409': { description: No live session }, '413': { description: Chunk size out of range } } }
+  /dreame:
+    get: { tags: [nodes], summary: Dreame vacuum drill-in page (HTML), responses: { '200': { description: HTML } } }
+  /nodes:
+    get: { tags: [nodes], summary: Node roster with live ping status, responses: { '200': { description: Nodes } } }
+  /connections:
+    get: { tags: [nodes], summary: Topology connection vectors, responses: { '200': { description: Connections } } }
+  /whoami:
+    get: { tags: [chat], summary: Caller's resolved node identity (by source IP), responses: { '200': { description: Identity } } }
+  /messages:
+    get:
+      tags: [chat]
+      summary: Chat messages since a cursor
+      parameters: [{ name: since, in: query, schema: { type: integer } }]
+      responses: { '200': { description: Messages } }
+    post:
+      tags: [chat]
+      summary: Post a chat message
+      responses: { '200': { description: Stored }, '400': { description: invalid json } }
+  /deploy/{node}/stream:
+    get:
+      tags: [deploy]
+      summary: SSE stream of a node's deploy progress (##STEP events)
+      parameters: [{ name: node, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: text/event-stream } }
+  /mappings:
+    get: { tags: [mappings], summary: All event-source -> targets mappings, responses: { '200': { description: Overview } } }
+  /mappings/{source}:
+    get:
+      tags: [mappings]
+      summary: Targets configured for a source
+      parameters: [{ name: source, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Targets } }
+  /mappings/{source}/{target}:
+    get:
+      tags: [mappings]
+      summary: One source -> target mapping
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: target, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: Mapping }, '404': { description: no mapping } }
+  /wiimote/engine:
+    get: { tags: [control], summary: The Pi's Wii Remote engine status (passed through), responses: { '200': { description: Status }, '502': { description: Engine unreachable } } }
+    post: { tags: [control], summary: Wii Remote engine action (pair / stop / session), responses: { '200': { description: Status }, '502': { description: Engine unreachable } } }
+  /services/{node}:
+    get:
+      tags: [services]
+      summary: Services a node declares, with live state
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: Declared services and their state } }
+  /services/{node}/{service}/{op}:
+    post:
+      tags: [services]
+      summary: Start / stop / restart one declared service
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string } }
+        - { name: service, in: path, required: true, schema: { type: string } }
+        - { name: op, in: path, required: true, schema: { type: string, enum: [start, stop, restart] } }
+        - { name: mode, in: query, required: false, schema: { type: string }, description: one of the service's declared mode values (start and restart) }
+      responses:
+        '200': { description: Result and the state the unit ended in }
+        '400': { description: unknown op }
+        '404': { description: node declares no such service }
+  /control/config:
+    get: { tags: [control], summary: Control hosts and their configured sources / targets, responses: { '200': { description: Config } } }
+  /control/signal:
+    get: { tags: [control], summary: Current control signal state, responses: { '200': { description: State } } }
+    post: { tags: [control], summary: Set the control signal, responses: { '200': { description: OK } } }
+  /control/capture:
+    get: { tags: [control], summary: Capture session status, responses: { '200': { description: Status } } }
+    post: { tags: [control], summary: Start / stop the HDMI capture session, responses: { '200': { description: OK } } }
+  /control/capture/grab:
+    post: { tags: [control], summary: Grab a single capture frame, responses: { '200': { description: OK } } }
+  /control/log:
+    get: { tags: [control], summary: Guide-Dog control log tail, responses: { '200': { description: Log } } }
+  /control/frame:
+    get: { tags: [control], summary: Latest capture frame (image), responses: { '200': { description: Frame } } }
+  /control/frame/processed:
+    get: { tags: [control], summary: Latest processed (downscaled, contrast-boosted) capture frame (image), responses: { '200': { description: Frame } } }
+  /control/frame/kindle:
+    get: { tags: [control], summary: E-ink render of the latest capture frame (image), responses: { '200': { description: Frame } } }
+  /control/frame/kindle/stream:
+    get: { tags: [control], summary: E-ink render as MJPEG (multipart/x-mixed-replace), responses: { '200': { description: Stream } } }
+  /control/listen:
+    post: { tags: [control], summary: AI mode session for the roomba handset (enable / keepalive / disable), responses: { '200': { description: Session state }, '400': { description: Unknown action }, '403': { description: Not on the LAN } } }
+  /control/google/lens:
+    get: { tags: [google], summary: Vision (Lens) OCR state, responses: { '200': { description: State } } }
+    post: { tags: [google], summary: Trigger a Lens scan, responses: { '200': { description: OK } } }
+  /control/google/config:
+    get: { tags: [google], summary: Lens config, responses: { '200': { description: Config } } }
+  /control/google/latest:
+    get: { tags: [google], summary: Latest Lens scan result, responses: { '200': { description: Scan } } }
+  /control/google/translate:
+    post: { tags: [google], summary: Translate the current Lens scan, responses: { '200': { description: OK } } }
+  /control/google/translate-last:
+    post: { tags: [google], summary: Translate the last Lens scan, responses: { '200': { description: OK } } }
+  /config/open:
+    post: { tags: [nodes], summary: Open a config folder on the host (Lab only), responses: { '200': { description: OK } } }
+  /workspace/{node}:
+    post:
+      tags: [nodes]
+      summary: Open a node's workspace
+      parameters: [{ name: node, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK } }
+  /sd/{node}:
+    post:
+      tags: [nodes]
+      summary: Back up a node's SD/flash card to the cloud (upload only)
+      description: >
+        Reads the card whose volume label is the node's SD_LABEL, via the Pi hub, and
+        uploads matching files to /saves/<console> (and /states/<console>/<node> for
+        savestates). Separate from /sync/{node} because it needs the card physically in
+        the hub. Nothing is ever written back to the card.
+      parameters: [{ name: node, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK } }
+  /catalogue:
+    get: { tags: [catalogue], summary: Systems with at least one digital or physical game, responses: { '200': { description: Systems } } }
+  /catalogue/sync/stream:
+    get:
+      tags: [catalogue]
+      summary: Sync the local catalogue from the nodes (SSE; read-only against nodes)
+      parameters: [{ name: system, in: query, required: false, schema: { type: string, default: '*' } }]
+      responses: { '200': { description: text/event-stream of line/done events } }
+  /catalogue/saves/stream:
+    get:
+      tags: [catalogue]
+      summary: "Back up saved games for one console: only the nodes that hold it and have a back-up wired run -- batocera (/userdata/saves/<console>), vmu (dreamcast), ps3 (savedata over webMAN's FTP), and any node with an SD_LABEL (its card, through the Pi hub). system=* backs up every such node, everything it holds. SSE line/step/done events; the engines also post their summaries to the chat feed"
+      parameters: [{ name: system, in: query, required: false, schema: { type: string, default: '*' } }]
+      responses: { '200': { description: text/event-stream of line/step/done events } }
+  /catalogue/missing-covers:
+    get: { tags: [catalogue], summary: "Present games with no image linked in the catalogue (no upload, no downloaded art), all systems", responses: { '200': { description: "{games: [{system, key, title}]}" } } }
+  /catalogue/hardware:
+    get: { tags: [catalogue], summary: "Your consoles and peripherals (catalogue/hardware.json) as rows for the grid's Hardware list; system \"\" = general purpose", responses: { '200': { description: "{games: [{system, key, title, info}]}" } } }
+  /catalogue/favourites:
+    get:
+      tags: [catalogue]
+      summary: "Every favourite game across all systems, as {games: [{system, key, title}]} -- the Media page's Favourites view"
+      responses: { '200': { description: "{games: [...]}" } }
+  /catalogue/physical-only:
+    get: { tags: [catalogue], summary: "Games with a physical copy and no digital copy on any node, all systems", responses: { '200': { description: "{games: [{system, key, title}]}" } } }
+  /catalogue/deleted:
+    get: { tags: [catalogue], summary: "Games whose every copy is deleted from its node, all systems (info = the nodes they were on)", responses: { '200': { description: "{games: [{system, key, title, info}]}" } } }
+  /catalogue/{system}:
+    get:
+      tags: [catalogue]
+      summary: One system's games, digital files and physical items merged per game
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Games } }
+  /catalogue/{system}/cover/{game}:
+    get:
+      tags: [catalogue]
+      summary: A game's box art (libretro-thumbnails, fetched once and cached)
+      parameters:
+        - { name: system, in: path, required: true, schema: { type: string } }
+        - { name: game, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: image (uploaded art first, else libretro) }, '404': { description: No cover found } }
+    post:
+      tags: [catalogue]
+      summary: Upload a game's own cover (raw PNG/JPEG/WebP body, or JSON {url} to download a pasted link; max 10 MB); wins over libretro art
+      parameters:
+        - { name: system, in: path, required: true, schema: { type: string } }
+        - { name: game, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: OK }, '413': { description: Too large }, '415': { description: Not an image } }
+  /catalogue/{system}/play:
+    post:
+      tags: [catalogue]
+      summary: Launch a ROM (body {path, node}) -- node lab = desktop emulator on the API host (macOS); node batocera = remote boot via EmulationStation
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Launched }, '400': { description: No emulator associated, or not a lab ROM }, '502': { description: The emulator failed to open } }
+  /catalogue/search:
+    get:
+      tags: [catalogue]
+      summary: Games across all systems whose title or label contains q (accents/punctuation folded)
+      parameters: [{ name: q, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: "{games [{system, key, title, kind}]}" } }
+  /catalogue/{system}/send:
+    post:
+      tags: [catalogue]
+      summary: "Copy games onto any node (body {node, files [{node, path}]} or {node, all true}). Skips what the target has, picks a source node (lab, batocera, ...), writes canonical names. The target's strategy (hdd = PS2 drive; sd, ftp not built yet) answers {status command, command, count, skipped} or {status done, lines}"
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: "{status, strategy, command | lines, skipped}" }, '400': { description: "{error, skipped}: node can't take games, strategy not built, or nothing to send" } }
+  /catalogue/{system}/send/stream:
+    get:
+      tags: [catalogue]
+      summary: "SSE form of the send, for the Media console (query node, and all=1 or one path): line events as it goes, a command event (JSON) when the target's strategy answers with a Terminal command, then done"
+      parameters:
+        - { name: system, in: path, required: true, schema: { type: string } }
+        - { name: node, in: query, required: true, schema: { type: string } }
+        - { name: all, in: query, schema: { type: string, enum: ["1", "true"] } }
+        - { name: path, in: query, schema: { type: string } }
+      responses: { '200': { description: text/event-stream of line / command / done events } }
+  /catalogue/{system}/scan/{node}:
+    post:
+      tags: [catalogue]
+      summary: A node's complete game list read outside the API (body {files [{path, size}]}), merged like a sync scan (the PS2 HDD command posts here)
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }, { name: node, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: "{ok, lines}" }, '400': { description: Bad body, or the node doesn't host the system }, '409': { description: A sync is running } }
+  /catalogue/{system}/delete:
+    post:
+      tags: [catalogue]
+      summary: Delete a lab copy (body {game, node, path}) -- moved to the Mac's Trash (its folder when the game has one), then dropped from the catalogue
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: "{ok, trashed}" }, '400': { description: Not a lab copy }, '404': { description: No such file }, '409': { description: Sync running } }
+  /catalogue/{system}/forget:
+    post:
+      tags: [catalogue]
+      summary: Remove a copy marked deleted from the catalogue (body {game, node, path}); a game left without copies goes too
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK }, '400': { description: No such copy, or it isn't deleted }, '409': { description: A sync is running } }
+  /catalogue/{system}/open:
+    post:
+      tags: [catalogue]
+      summary: Open a lab ROM's folder on the API host (body {path}; lab node only, no SMB)
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK }, '400': { description: No ROMS_PATH or bad path } }
+  /catalogue/{system}/favourite-system:
+    post:
+      tags: [catalogue]
+      summary: Star or un-star a whole system on the Media grid (body {on})
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK } }
+  /catalogue/{system}/favourite:
+    post:
+      tags: [catalogue]
+      summary: Star or un-star a game (body {game, on})
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK } }
+  /catalogue/{system}/label:
+    post:
+      tags: [catalogue]
+      summary: Set or clear ("") a game's label, its Pluto name and art lookup (body {game, label})
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK } }
+  /catalogue/{system}/kind:
+    post:
+      tags: [catalogue]
+      summary: "File a game as a tool or back as a game (body {game, kind: game|tool}); tools have their own tab in the Media page, and the kind is keyed by game so a physical tool and its digital copy move together"
+      parameters: [{ name: system, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: "{ok, kind}" }, '400': { description: unknown kind } }
+  /native/{node}/{action}:
+    post:
+      tags: [nodes]
+      summary: Run a native client action on a node (flash / games)
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string } }
+        - { name: action, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: OK } }
+  /dreame/login:
+    post: { tags: [nodes], summary: Dreame cloud login, responses: { '200': { description: OK } } }
+  /dreame/logout:
+    post: { tags: [nodes], summary: Dreame cloud logout, responses: { '200': { description: OK } } }
+  /translate/projects:
+    get: { tags: [translate], summary: Saved translation projects, responses: { '200': { description: Projects } } }
+  /translate/systems:
+    get: { tags: [translate], summary: Translatable console systems, responses: { '200': { description: Systems } } }
+  /translate/games:
+    get:
+      tags: [translate]
+      summary: Translatable games for a system
+      parameters: [{ name: system, in: query, schema: { type: string } }]
+      responses: { '200': { description: Games } }
+  /translate/extract:
+    get:
+      tags: [translate]
+      summary: Extract a game's dialogue table (STORY.PAC)
+      parameters: [{ name: path, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: Blocks }, '502': { description: extract failed } }
+  /translate/sources:
+    get:
+      tags: [translate]
+      summary: Discover translatable text files on a disc
+      parameters: [{ name: path, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: Sources } }
+  /translate/meta:
+    get:
+      tags: [translate]
+      summary: Disc IP.BIN metadata (title, region, product #, version, date) -- instant
+      parameters: [{ name: path, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: Metadata } }
+  /translate/run:
+    post: { tags: [translate], summary: Run the translate -> rebuild build on the box, responses: { '200': { description: OK } } }
+  /translate/open:
+    post: { tags: [translate], summary: Open a project's dist dir, responses: { '200': { description: OK } } }
+  /translate/delete:
+    post: { tags: [translate], summary: Delete a saved project, responses: { '200': { description: OK } } }
+  /translate/upload:
+    post: { tags: [translate], summary: Upload a ROM for a project, responses: { '200': { description: OK } } }
+  /translate/{game}/textures:
+    get:
+      tags: [translate]
+      summary: Tar of a project's committed translated textures (PVR/PVM), fetched + spliced at build time
+      parameters: [{ name: game, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: tar archive } }
+  /translate/{game}:
+    get:
+      tags: [translate]
+      summary: A project's saved state (state.json)
+      parameters: [{ name: game, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: State } }
+    post:
+      tags: [translate]
+      summary: Persist a project's state
+      parameters: [{ name: game, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Saved } }
+    put:
+      tags: [translate]
+      summary: Persist a project's state (PUT alias)
+      parameters: [{ name: game, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Saved } }
+  /homebrew:
+    get:
+      tags: [homebrew]
+      summary: Every buildable item (mods/<game>/<mod>, games/<game>, tools/<tool>, ports/<game>/<port>) with actions, .env params (this machine's values) and config.json (name, noRelease, decomp)
+      responses: { '200': { description: "{ items: [{id, node, nodeName, system, kind, group, name, title, named, description, path, actions, params, paramsPaths, running, runningSend, output, favourite, game, noRelease, sendTargets, release, decomp}] }; decomp = config.json's "decomp": the folder name of the decomp or disassembly it is built on (always its sibling), or null; release (from a RELEASE file, else null) = {url, name, version, stable, source, bundledWith: [the other items published in the same release], downloads: {total, checked, versions: [{version, count, prerelease, url, name}]}}" } }
+  /homebrew/stream:
+    get:
+      tags: [homebrew]
+      summary: "SSE: build, publish to Lab + sync (catalogue games), and with node send it there; a send reuses the last build if its output still exists ('line', 'step', 'media', 'done'). Runs as a job: a second request while it runs follows it (console replayed from the start)"
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string }, description: 'item id, e.g. megadrive/mods/sonic1/sonic-infinite-jump' }
+        - { name: node, in: query, required: false, schema: { type: string }, description: 'a sendTargets id; omit to build and sync only. With it, the build step is skipped when the last output is still on disk' }
+        - { name: attach, in: query, required: false, schema: { type: string, enum: ['1'] }, description: "only follow the item's running job; with none running answers 'done' 'none'" }
+      responses: { '200': { description: text/event-stream }, '404': { description: no such item } }
+  /homebrew/params:
+    put:
+      tags: [homebrew]
+      summary: Save an item's parameters into its .env files (game's, own)
+      parameters: [{ name: id, in: query, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { values: { type: object, additionalProperties: { type: string } } } } } } }
+      responses: { '200': { description: The updated item }, '400': { description: no params / bad body }, '404': { description: no such item } }
+  /homebrew/stop:
+    post:
+      tags: [homebrew]
+      summary: Stop an item's running action (kills its process group)
+      parameters: [{ name: id, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: "{ stopped: bool }" } }
+  /homebrew/forget:
+    post:
+      tags: [homebrew]
+      summary: Drop an item's finished job and its kept console (its terminal tab was closed); a running job stays
+      parameters: [{ name: id, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: "{ forgotten: bool }" } }
+  /homebrew/favourite:
+    post:
+      tags: [homebrew]
+      summary: Star or un-star an item (body {on}); starred items are pinned on top of the Homebrew list
+      parameters: [{ name: id, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK }, '404': { description: no such item } }
+  /homebrew/open:
+    post:
+      tags: [homebrew]
+      summary: Open an item's folder (or with output=1 its last build's folder) in the file manager on the machine running Pluto
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string } }
+        - { name: output, in: query, required: false, schema: { type: string, enum: ['1'] } }
+      responses: { '200': { description: "{ opened: path }" }, '404': { description: no such item } }
+  /homebrew/releases/refresh:
+    post:
+      tags: [homebrew]
+      summary: Fetch every released item's GitHub releases again (the download counts with them) instead of the 10-minute cache
+      responses: { '200': { description: "{ items: [...] }, as GET /homebrew" } }
+  /homebrew/decomp:
+    get:
+      tags: [homebrew]
+      summary: One decomp's levels, by its repo-relative folder (an item's sibling, named in its config.json decomp)
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string }, description: "repo-relative folder, e.g. nodes/local/dc/homebrew/mods/crazy-taxi/crazy-taxi-decomp" }
+        - { name: refresh, in: query, required: false, schema: { type: string, enum: ['1'] }, description: run progress.py again instead of the cached printout }
+      responses: { '200': { description: "{ name, path, commit, progress: tools/progress.py's printout as it is (fixed-width text; null when the folder has none, e.g. a disassembly), updated: epoch seconds of that run (or null), error: null or why progress.py failed }, cached until the folder's commit changes or a day passes" }, '404': { description: not a folder under nodes/local/<node>/homebrew/ } }
+  /homebrew/badge:
+    get:
+      tags: [homebrew]
+      summary: A decomp's progress badge (its badges/progress.svg, written by tools/progress.py at each commit)
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string }, description: "repo-relative decomp folder, e.g. nodes/local/dc/homebrew/mods/crazy-taxi/crazy-taxi-decomp" }
+      responses: { '200': { description: the SVG image }, '404': { description: not a homebrew folder, or it has no badge } }
+  /homebrew/start:
+    post:
+      tags: [homebrew]
+      summary: Open an item's last build output (its dev tree, no rebuild) in the system's desktop emulator
+      parameters: [{ name: id, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: "{ ok: true }" }, '400': { description: nothing built / no system / no emulator } }
+  /docs:
+    get: { tags: [docs], summary: Swagger UI over the CPC API specs, responses: { '200': { description: HTML } } }
+  /docs/{spec}.yaml:
+    get:
+      tags: [docs]
+      summary: One OpenAPI spec (served same-origin)
+      parameters: [{ name: spec, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: YAML }, '404': { description: no such spec } }

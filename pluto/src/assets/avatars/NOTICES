@@ -1,0 +1,33 @@
+Console icons (wii.png=RVL-001 WT, dc.png, ps3.png, gba.png, ws.png, batocera.png=MAME arcade cabinet, host.png=Apple Macintosh, saturn.png=Sega Saturn, megadrive.png=Sega Mega Drive/Genesis, sms.png=Sega Mark III, the only Master System family artwork the set carries; it is the Japanese model, not the Master System II, gamecube.png=Nintendo GameCube, gamegear.png=Sega Game Gear, nes.png=Nintendo Family Computer HVC-001, snes.png=Super Nintendo (the Super Famicom/PAL shell; the set's only JP-labelled Super Famicom icon is the Jr.), ngp.png=SNK Neo Geo Pocket, ngpc.png=SNK Neo Geo Pocket Color, gbc.png=Nintendo Game Boy Color CGB-001, psx.png=Sony PS one SCPH-100, ps2.png=Sony PlayStation 2 (the set's JP-model PS2 icons are blank placeholders), 3ds.png=Nintendo 3DS, c64.png=Commodore 64, dos.png=DOS, fds.png=Famicom Disk System, gb.png=Nintendo Game Boy, mame.png=MAME, arcade.png=FBNeo - Arcade Games (generic cabinet), megacd.png=Sega Mega-CD HAA-2510-2910 (J), msx1.png=MSX, n64.png=Nintendo 64, n64dd.png=Nintendo 64DD, nds.png=Nintendo DS, neogeo.png=SNK Neo Geo, neogeocd.png=SNK Neo Geo CD, pcengine.png=NEC PC Engine CoreGrafx PI-TG3 (J), pcenginecd.png=NEC PC Engine CD-ROM2 CDR-30 (J), pico.png=Sega Pico, pokemini.png=Pokemon Mini, psp.png=Sony PSP, sega32x.png=Sega 32X HAA-2502-84000 (J), sufami.png=Sufami Turbo, virtualboy.png=Nintendo Virtual Boy, x68000.png=Sharp X68000, sg1000.png=Sega SG-1000, vflash.png=VTech V.Flash, cdi.png=Philips CD-i, naomi.png=Sega NAOMI (NAOMI 1), ps5.png=Sony PlayStation 5 T (the plain set icon is a blank white panel)) sourced from RetroArch Assets (libretro/retroarch-assets)
+Licensed under CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+https://github.com/libretro/retroarch-assets
+
+dreame.png — product photograph of the Dreame L40 Ultra robot vacuum.
+Used for identification purposes in a non-commercial open source project.
+
+gateway.svg — original work, part of this project.
+
+pi.svg — original work, part of this project. A stylised single-board computer
+(Raspberry Pi), not derived from any trademarked logo.
+
+cloud.svg — original work, part of this project. A generic cloud glyph (the
+cloud-subgraph hub), not derived from any provider's trademark.
+
+cloud-storage.svg — original work, part of this project. A generic stacked
+data-store glyph, not derived from any provider's trademark.
+
+claude.svg — the Claude mark, used to identify the LLM-agent cloud node.
+
+substack.svg — original work, part of this project. A generic feed/blog glyph in
+the style of the open RSS feed mark, for the content-sink connector. Deliberately
+NOT any provider's logo. (The DreameHome cloud node reuses dreame.png.)
+
+google.svg — original work, part of this project. A generic scan/vision glyph
+(targeting ring, iris, pupil), not derived from any provider's trademark or logo.
+
+roomba-wheel.svg — original work, part of this project. A stylised rally-car
+alloy wheel (the two Roomba Rally nodes), not derived from any trademarked mark.
+
+../tux.png — "Tux" the Linux mascot by Larry Ewing (lewing@isc.tamu.edu) and The GIMP.
+Used as the Linux-runtime badge on Pluto node bubbles. Acknowledgement per the
+image's permission terms.

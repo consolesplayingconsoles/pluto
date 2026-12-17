@@ -1,0 +1,141 @@
+[
+  {
+    "from": "eeepc",
+    "to": "gateway",
+    "label": "USB Eth"
+  },
+  {
+    "from": "lab",
+    "to": "gateway",
+    "label": "WiFi"
+  },
+  {
+    "from": "wii",
+    "to": "gateway",
+    "label": "WiFi"
+  },
+  {
+    "from": "batocera",
+    "to": "gateway",
+    "label": "WiFi"
+  },
+  {
+    "from": "ps3",
+    "to": "gateway",
+    "label": "WiFi"
+  },
+  {
+    "from": "ps2",
+    "to": "lab",
+    "label": "USB HDD"
+  },
+  {
+    "from": "dc",
+    "to": "vmu",
+    "label": "Maple"
+  },
+  {
+    "from": "dc",
+    "to": "pi",
+    "label": "GP2040-CE / DreamPi"
+  },
+  {
+    "from": "gateway",
+    "to": "pi",
+    "label": "DreamPicoPort"
+  },
+  {
+    "from": "gba",
+    "to": "wii",
+    "label": "GBA Link"
+  },
+  {
+    "from": "dreame",
+    "to": "gateway",
+    "label": "WiFi"
+  },
+  {
+    "from": "birdbuddy",
+    "to": "gateway",
+    "label": "WiFi"
+  },
+  {
+    "from": "pi",
+    "to": "gateway",
+    "label": "WiFi"
+  },
+  {
+    "from": "vmu",
+    "to": "pi",
+    "label": "DreamPicoPort"
+  },
+  {
+    "from": "saturn",
+    "to": "pi",
+    "label": "Serial / Pico"
+  },
+  {
+    "from": "sms",
+    "to": "pi",
+    "label": "Serial / Pico"
+  },
+  {
+    "from": "megadrive",
+    "to": "pi",
+    "label": "Serial / Pico"
+  },
+  {
+    "from": "gateway",
+    "to": "cloud",
+    "label": "Internet"
+  },
+  {
+    "from": "cloud",
+    "to": "dropbox",
+    "label": "Sync Saved Games"
+  },
+  {
+    "from": "cloud",
+    "to": "claude",
+    "label": "API"
+  },
+  {
+    "from": "cloud",
+    "to": "dreamehome",
+    "label": "Services"
+  },
+  {
+    "from": "cloud",
+    "to": "substack",
+    "label": "Publish"
+  },
+  {
+    "from": "cloud",
+    "to": "google",
+    "label": "Vision / Translate"
+  },
+  {
+    "from": "roomba-rally",
+    "to": "gateway",
+    "label": "WiFi"
+  },
+  {
+    "from": "crazy-roomba",
+    "to": "gateway",
+    "label": "WiFi"
+  },
+  {
+    "from": "naomi",
+    "to": "pi",
+    "label": "JVS / OpenJVS"
+  },
+  {
+    "from": "naomi",
+    "to": "gateway",
+    "label": "NetDIMM"
+  },
+  {
+    "from": "psx",
+    "label": "Pending link"
+  }
+]

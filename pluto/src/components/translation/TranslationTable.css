@@ -1,0 +1,735 @@
+.tt-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface-2);
+  font-family: var(--font-sans);
+}
+
+.tt-disclaimer {
+  display: flex; align-items: center; gap: 10px;
+  background: linear-gradient(135deg, rgba(255, 193, 7, 0.12), rgba(244, 67, 54, 0.12));
+  border: 1px solid rgba(255, 152, 0, 0.4);
+  border-radius: var(--r-sm);
+  margin: var(--sp-3); padding: 6px 12px;
+  flex-shrink: 0; font-size: 12.5px; color: var(--text-muted);
+}
+.tt-disclaimer-text { flex: 1; }
+.tt-disclaimer-text strong { color: rgb(217, 119, 6); font-weight: 600; }
+/* layout only — the close look comes from UiClose */
+.tt-disclaimer-x { flex-shrink: 0; }
+
+.tt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-3) var(--sp-5);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.tt-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 14px;
+}
+
+.tt-game { font-weight: 600; color: var(--text); }
+.tt-sep  { color: var(--text-faint); }
+.tt-lang { color: var(--text-muted); }
+.tt-count { color: var(--text-faint); font-family: var(--font-mono); font-size: 12px; }
+.tt-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: 16px; }
+.tt-dirty { box-shadow: inset 0 0 0 2px var(--accent, #e0a000); }   /* unsaved local edits */
+/* Save draft failed (API unreachable/rejected) — loud red so the operator never trusts a phantom save */
+.tt-save-fail { box-shadow: inset 0 0 0 2px var(--bad, #d94040); color: var(--bad, #d94040); font-weight: 600; }
+.tt-build-msg { font-size: 12px; color: var(--text-faint); }
+.tt-build-msg--fail { color: var(--bad); font-weight: 600; }
+
+.tt-stats {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+.tt-total { color: var(--text-muted); margin-right: var(--sp-1); }
+
+.stat { padding: 2px 6px; border-radius: var(--r-sm); font-weight: 500; }
+.stat.pending { background: #dbeafe; color: #2563eb; }
+.stat.ok   { background: var(--ok-soft); color: var(--ok-ink); }
+.stat.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.stat.over { background: var(--bad-soft); color: var(--bad-ink); }
+.stat.muted { color: var(--text-faint); padding: 0; }
+.stat-sep { color: var(--line-strong); }
+
+/* Skeleton bars for the header stats while the disc scans / tabs extract (no flashing counts). */
+.stat-skel {
+  display: inline-block; height: 14px; border-radius: 7px;
+  margin-right: var(--sp-2); background: var(--line);
+  animation: tt-skel 1.2s ease-in-out infinite;
+}
+@keyframes tt-skel { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.85; } }
+
+/* Source tabs (one per discovered file) */
+.tt-tabs {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-top: 16px; padding-bottom: 12px; margin-bottom: 4px; margin-left: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.tt-tab {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text-faint); cursor: pointer;
+  font-size: 13px; transition: background .1s, border-color .1s, color .1s;
+}
+.tt-tab:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.tt-tab--active {
+  color: var(--text); border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.tt-tab-kind { font-weight: 600; }
+.tt-tab-state {
+  font-family: var(--font-mono); font-size: 11px;
+  color: var(--text-faint); min-width: 14px; text-align: right;
+}
+.tt-tab-dot { color: var(--line-strong); }
+/* scene fit/total badge, shown only on the active tab that has scenes (STORY.PAC) */
+.tt-tab-scenes {
+  font-family: var(--font-mono); font-size: 11px;
+  padding-left: 8px; margin-left: 6px; border-left: 1px solid var(--line-strong);
+  color: var(--text-muted);
+}
+/* spinners are now UiSpinner */
+
+.tt-discovering-note {
+  display: flex; align-items: center; gap: 10px;
+  padding: 16px 4px; color: var(--text-faint); font-size: 13px;
+}
+
+/* Table-page body: main work area + collapsible Claude-prompt rail */
+/* The prompt rail OVERLAYS the table (absolute + slide), so opening it never
+   reflows / re-renders the 7k-row table. The tab rides the panel's left edge. */
+.tt-body { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.tt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.tt-rail {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  width: 360px; max-width: 80%; z-index: 6;
+  background: var(--surface);            /* opaque — the table must not show through */
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+}
+.tt-rail--open { transform: translateX(0); box-shadow: -10px 0 30px rgba(0, 0, 0, 0.14); }
+.tt-rail-tab {
+  position: absolute; right: 100%; top: 50%; transform: translateY(-50%);
+  width: 34px; padding: 18px 0;
+  writing-mode: vertical-rl; text-orientation: mixed;
+  background: var(--accent); border: none; border-radius: 8px 0 0 8px;
+  cursor: pointer; color: #fff; font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
+  box-shadow: -2px 0 10px rgba(0, 0, 0, 0.12); transition: filter 0.1s;
+}
+.tt-rail-tab:hover { filter: brightness(1.08); }
+.tt-rail--open .tt-rail-tab {
+  writing-mode: horizontal-tb; width: 28px; padding: 8px 0;
+  font-size: 18px; font-weight: 400;   /* stays terracotta, just the collapse chevron */
+}
+.tt-rail-body {
+  height: 100%; box-sizing: border-box;
+  padding: var(--sp-3); overflow-y: auto;
+  border-left: 1px solid var(--line); background: var(--surface);
+}
+
+.tt-table-wrap {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.tt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  table-layout: fixed;   /* stable column widths while only a window of rows renders */
+}
+
+/* Virtual-scroll spacers: empty rows that pad the scroll height above/below the window */
+.tt-spacer td { padding: 0; border: 0; }
+
+.tt-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line-strong);
+  padding: var(--sp-2) var(--sp-3);
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  z-index: 1;
+}
+
+.tt-row {
+  height: 58px;            /* fixed + uniform so the virtual-scroll math stays exact */
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  transition: background 0.1s;
+}
+.tt-row:hover { background: var(--surface-2); }
+.tt-row.ok   { border-left: 2px solid transparent; }
+.tt-row.warn { border-left: 2px solid var(--warn); }
+.tt-row.over { border-left: 2px solid var(--bad); }
+
+.tt-row td {
+  padding: var(--sp-2) var(--sp-3);
+  vertical-align: top;
+  overflow: hidden;        /* clip overflow to the fixed row height */
+}
+
+.col-offset { width: 100px; }
+.col-speaker { width: 160px; }
+.col-jp { width: 30%; }
+.col-ca { width: 35%; }
+.col-ca-pct { font-weight: 400; color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.col-bytes { width: 84px; }
+.tt-table thead th.col-bytes { cursor: pointer; user-select: none; white-space: nowrap; }
+.tt-table thead th.col-bytes:hover { color: var(--text); }
+.col-bytes-sort { opacity: 0.55; font-weight: 400; }
+.tt-table thead th.col-bytes-sorted { color: var(--accent); }
+.tt-table thead th.col-bytes-sorted .col-bytes-sort { opacity: 1; color: var(--accent); }
+.col-done { width: 44px; text-align: center; }
+.col-done input { cursor: pointer; }
+
+/* Disk/Story # column: the scene header shows disk# / story-input ("1/[5]"); rows leave it blank. */
+.col-order { width: 92px; }
+.disk-story { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.order-input {
+  width: 44px; padding: 2px 4px; text-align: center;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--surface); color: var(--text);
+  font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.order-input::placeholder { color: var(--text-faint); }
+.order-input.dup { border-color: var(--bad); color: var(--bad); }   /* duplicate story number */
+
+/* Scene accordion — the header row mirrors the columns: id, speakers, JP/CA snippets, budget. */
+.scene-head { cursor: pointer; border-top: 2px solid var(--line-strong); background: var(--surface-2, var(--surface)); }
+.scene-head:hover { filter: brightness(0.985); }
+.scene-head td { padding: var(--sp-2) var(--sp-3); vertical-align: middle; }
+.scene-caret { color: var(--text-muted); font-size: 11px; }
+.scene-id { font-weight: 600; color: var(--text); font-size: 12px; }
+.scene-speakers { display: flex; gap: 4px; flex-wrap: wrap; }
+/* First … last line preview, clipped to the row height. */
+.scene-snippet {
+  color: var(--text-muted); font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+/* Budget colour + a left rail so each scene reads as a bordered box. */
+.scene-head.ok   { border-left: 3px solid var(--ok); }
+.scene-head.warn { border-left: 3px solid var(--warn); }
+.scene-head.over { border-left: 3px solid var(--bad); }
+.tt-row.scene-body td:first-child { border-left: 3px solid var(--line); }
+
+/* Keep the whole table clear of the floating "Automatic Translation" rail tab on the right.
+   Margin on the table area shifts the header and rows together — no internal misalignment. */
+.tt-table-wrap { margin-right: 34px; }
+
+/* Build pre-flight warning modal */
+.tt-modal-backdrop {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex; align-items: center; justify-content: center;
+}
+.tt-modal {
+  background: var(--surface); border: 1px solid var(--line-strong);
+  border-radius: var(--r-md); box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+  padding: var(--sp-4); width: min(460px, 92vw);
+}
+.tt-modal-title { margin: 0 0 var(--sp-3); font-size: 15px; font-weight: 600; color: var(--text); }
+.tt-modal-list { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.tt-modal-item { font-size: 13px; color: var(--text); padding-left: var(--sp-3); border-left: 3px solid var(--line); }
+.tt-modal-item.pending { border-left-color: #2563eb; }
+.tt-modal-item.over    { border-left-color: var(--bad); }
+.tt-modal-item.warn    { border-left-color: var(--warn); }
+.tt-modal-note { margin: 0 0 var(--sp-4); font-size: 12.5px; color: var(--text-muted); }
+.tt-modal-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+
+.mono { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); }
+
+/* Speaker */
+.speaker-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+.speaker-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.speaker-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.speaker-name {
+  font-weight: 500;
+  color: var(--text);
+  font-size: 12px;
+}
+.speaker-suggestion {
+  font-size: 10px;
+  color: var(--text-faint);
+  font-style: italic;
+}
+.run-count {
+  font-size: 10px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  margin-top: 2px;
+  padding-left: 14px;
+}
+.speaker-cont {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  padding: 0 0 0 3px;
+}
+.speaker-cont-line {
+  width: 2px;
+  border-radius: 1px;
+  opacity: 0.3;
+  min-height: 24px;
+  display: block;
+}
+.tt-row.run-start { border-top: 1px solid var(--line-strong); }
+.tt-row.run-cont  { border-top: 1px solid transparent; }
+.speaker-badge {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  transition: opacity 0.1s;
+}
+.speaker-badge.inferred {
+  background: var(--warn-soft);
+  color: #92400e;
+}
+.speaker-badge.unconfirmed {
+  background: var(--surface-3);
+  color: var(--text-faint);
+}
+.speaker-badge.confirmed {
+  background: var(--ok-soft);
+  color: #166534;
+  cursor: default;
+}
+.speaker-badge.rejected {
+  background: var(--bad-soft);
+  color: var(--bad);
+  cursor: default;
+}
+.thumb-btn {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 1px 4px;
+  line-height: 1;
+  transition: border-color 0.1s;
+}
+.thumb-btn:hover { border-color: var(--accent); }
+.rejected-suggestion {
+  text-decoration: line-through;
+  color: var(--bad);
+  opacity: 0.6;
+}
+
+/* JP */
+.jp-text {
+  color: var(--text);
+  line-height: 1.5;
+}
+.block-note {
+  margin-left: var(--sp-1);
+  color: var(--warn);
+  cursor: help;
+  font-size: 12px;
+}
+
+/* CA input */
+.ca-cell {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: flex-start;
+}
+/* Propagate-to-identical button: shows the duplicate count; fills all copies with this Catalan. */
+.ca-prop {
+  flex: none; align-self: stretch;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 11px; line-height: 1.2;
+  padding: 2px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text-muted); cursor: pointer; white-space: nowrap;
+}
+.ca-prop:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-weak, var(--surface)); }
+.ca-input {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: var(--sp-1) var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  resize: none;            /* fixed height keeps rows uniform for virtual scroll; long text scrolls inside */
+  height: 42px;
+  min-height: 0;
+  line-height: 1.5;
+  transition: border-color 0.1s;
+}
+.ca-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+/* layout only — the bordered look comes from UiIconButton */
+.suggest-btn { flex-shrink: 0; }
+
+/* Bytes */
+.bytes-cell {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);          /* per-line = a neutral reference, not a verdict */
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+  width: fit-content;
+}
+/* (the coloured variants below are for the SCENE-HEAD budget cell, which carries the box verdict) */
+.bytes-cell.pending { background: #eff6ff; color: #2563eb; }
+.bytes-cell.ok   { background: var(--ok-soft); color: var(--ok-ink); }
+.bytes-cell.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.bytes-cell.over { background: var(--bad-soft); color: var(--bad-ink); }
+
+/* Cumulative box fill under each line: how full the scene's slack is up to (and incl.) this line,
+   as a bar + a running aggregate number. Grows as you go down; turns red on the line where the scene
+   crosses its slack = trim above here. */
+.box-agg { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+.box-progress { flex: none; height: 3px; width: 34px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.box-progress-fill { display: block; height: 100%; background: var(--ok); transition: width 0.2s ease; }
+.box-agg-label { font-size: 9px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-faint); }
+.box-agg.over .box-progress-fill { background: var(--bad); }
+.box-agg.over .box-agg-label { color: var(--bad); }
+.bytes-sep { opacity: 0.5; }
+.bytes-budget { opacity: 0.7; }
+
+/* ── Discovering step ── */
+.tt-discovering {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 48px 24px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.tt-checklist {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+.tt-checklist-item--done   { color: var(--text); }
+.tt-checklist-item--active { color: var(--text); }
+.tt-checklist-icon {
+  width: 18px; height: 18px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.tt-check       { color: var(--ok); font-size: 14px; font-weight: 700; }
+.tt-check-empty {
+  display: inline-block;
+  width: 10px; height: 10px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+}
+.tt-translating {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 14px; opacity: 0.85;
+}
+.tt-scanning {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 80px 24px; color: var(--text-muted); font-size: 14px;
+}
+.tt-translate-ok {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #2e7d32;
+  border-radius: var(--r);
+  background: rgba(46, 125, 50, 0.08);
+  font-size: 13px; line-height: 1.5;
+}
+.tt-translate-ok code {
+  font-family: var(--mono, monospace); font-size: 12px;
+  word-break: break-all;
+}
+.tt-quick-build { margin-top: 4px; opacity: 0.65; font-size: 12px; }
+.tt-projects { margin-top: 28px; width: 100%; max-width: 440px; text-align: left; }
+.tt-projects-heading {
+  font-size: 12px; color: var(--text-faint);
+  text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 10px;
+}
+.tt-proj-group { margin-bottom: 10px; }
+.tt-proj-group-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 4px 2px; margin-bottom: 6px;
+  background: none; border: none; cursor: pointer; text-align: left;
+}
+.tt-proj-caret { color: var(--text-faint); font-size: 10px; width: 10px; }
+.tt-proj-group-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.tt-proj-group-count {
+  font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);
+  background: var(--surface-2); border-radius: 999px; padding: 1px 8px;
+}
+.tt-projects-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+/* the card IS the row: balanced, clickable, actions revealed on hover */
+.tt-project {
+  position: relative; display: flex; align-items: center;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); transition: background 0.1s, border-color 0.1s;
+}
+.tt-project:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.tt-project-open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
+  padding: 8px 12px; background: none; border: none; cursor: pointer; text-align: left;
+}
+.tt-proj-card { flex: 1; min-width: 0; }
+.tt-project-count {
+  flex-shrink: 0;     /* no margin-left:auto — it would starve the card's flex-grow */
+  font-size: 12px; color: var(--text-faint); font-family: var(--font-mono); white-space: nowrap;
+  transition: opacity 0.1s;
+}
+.tt-project:hover .tt-project-count { opacity: 0; }   /* yield to the actions on hover */
+/* Actions overlay the right edge — ABSOLUTE so they reserve no layout space
+   (in-flow opacity:0 was stealing ~70px, squeezing the card to half the row). */
+.tt-project-actions {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  display: flex; gap: 4px;
+  opacity: 0; transition: opacity 0.1s;
+}
+.tt-project:hover .tt-project-actions { opacity: 1; }
+/* 📁/🗑 icon buttons are now <UiIconButton variant="bordered"> */
+.tt-back { margin-right: 12px; }
+.tt-disc-next  { align-self: center; }
+.tt-disc-card {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tt-disc-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0;
+}
+.tt-disc-body {
+  font-size: 13px;
+  color: var(--text-faint);
+  line-height: 1.6;
+  margin: 0;
+}
+.tt-disc-input-row {
+  display: flex;
+  gap: 8px;
+}
+.tt-disc-input {
+  flex: 1;
+  font-size: 13px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+.tt-disc-add {
+  padding: 6px 14px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.tt-disc-add:hover  { opacity: 0.85; }
+.tt-disc-add:active { opacity: 0.7; }
+.tt-disc-links {
+  list-style: none;
+  padding: 0; margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tt-disc-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text-faint);
+  background: var(--bg-alt, color-mix(in srgb, var(--bg) 95%, #000));
+  border-radius: var(--r-sm);
+  padding: 4px 8px;
+}
+.tt-disc-link-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-disc-remove {
+  background: none; border: none; cursor: pointer;
+  color: var(--text-faint); font-size: 11px; flex-shrink: 0;
+}
+.tt-disc-remove:hover { color: var(--bad); }
+.tt-skip {
+  background: none;
+  border: none;
+  font-size: 12px;
+  color: var(--text-faint);
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+}
+.tt-skip:hover { color: var(--text); }
+.tt-skip--manual { font-size: 11px; opacity: 0.6; }
+
+/* ── Setup step ── */
+.tt-setup {
+  position: relative;               /* anchor for the absolutely-placed rail */
+  display: flex;
+  align-items: center;
+  justify-content: center;          /* the picker stays dead-centre... */
+  height: 100%;
+  padding: 48px 24px;
+  overflow: hidden;                 /* the rail scrolls, not the page */
+}
+.tt-setup-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 420px;
+}
+.tt-setup-rail {                    /* ...and the rail floats on the right, not displacing it */
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  bottom: 24px;
+  width: 340px;
+  max-width: 30%;
+  overflow-y: auto;                 /* scrolls when projects outgrow the viewport */
+  padding-right: 4px;
+}
+.tt-drop {
+  width: 100%;
+  max-width: 480px;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--r);
+  padding: 48px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  background: transparent;
+}
+.tt-drop:hover,
+.tt-drop--active { border-color: var(--accent); background: var(--accent-subtle, color-mix(in srgb, var(--accent) 6%, transparent)); }
+.tt-drop--filled  { border-style: solid; border-color: var(--ok); }
+.tt-file-input    { display: none; }
+.tt-drop-label    { font-size: 15px; color: var(--text-faint); }
+.tt-drop-label--ready { color: var(--text); font-family: var(--font-mono); font-size: 13px; }
+.tt-drop-error { color: var(--bad); font-size: 13px; }
+.tt-upload-error { font-size: 12px; color: var(--bad); margin: 0; }
+.tt-prompt-card { background: var(--bg-alt, color-mix(in srgb, var(--bg) 94%, #000)); }
+.tt-checklist-item--awaiting { color: var(--accent); }
+.tt-await-icon { color: var(--accent); font-size: 10px; }
+.tt-prompt-cta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tt-prompt-inline-item {
+  list-style: none;
+  margin: 4px 0 8px 28px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--accent);
+  background: var(--bg-alt, color-mix(in srgb, var(--bg) 94%, #000));
+  border-radius: 0 4px 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-prompt-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text);
+  margin: 0;
+  padding: 8px;
+  background: var(--bg);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+}
+.tt-lang-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+}
+.tt-lang-label  { font-size: 12px; color: var(--text-faint); }
+.tt-lang-hint   { font-size: 11px; color: var(--text-faint); margin-top: 4px; line-height: 1.35; }
+.tt-lang-select {
+  font-size: 13px;
+  padding: 6px 10px;
+  width: 320px;
+  max-width: 320px;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+.tt-submit {
+  padding: 8px 28px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.tt-submit:disabled { opacity: 0.35; cursor: default; }

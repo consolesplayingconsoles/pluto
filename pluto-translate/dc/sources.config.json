@@ -1,0 +1,18 @@
+{
+  "_comment": "Drives /sources discovery. Edit this (not the Python) to expand. minKana/minRatio gate what counts as text. typology is matched top-to-bottom, first match wins -> sets the tab's `kind` and its VIEW order (by meaning). ORDER: list specific name substrings (CHAT) above broad extension globs (*.DPS), or e.g. CHAT.DPS would match `ui` first. A match pattern is `*` (any), `*.EXT` (extension), or a plain substring. The catch-all `text` stays last. Each kind also names the `parser` /extract uses on it (nullsplit = null-delimited segments + speaker tags; lines = newline-delimited INI/TXT; ptrtable = u32 offset-table records, e.g. ITEMTBL gadget names). LOAD order (performance) is computed separately, smallest file first.",
+  "minKana": 50,
+  "minRatio": 0.45,
+  "typology": [
+    { "kind": "dialogue", "view": 0, "parser": "nullsplit", "match": ["STORY.PAC"], "force": true },
+    { "kind": "items",    "view": 2, "parser": "itemtbl",   "match": ["ITEMTBL"], "force": true },
+    { "kind": "secret",   "view": 5, "parser": "ptrtable",  "match": ["SECRET.TBL"], "force": true },
+    { "kind": "screen",   "view": 1, "parser": "ptrtable",  "match": ["*.SCP"], "force": true },
+    { "kind": "system",   "view": 7, "parser": "exemsg",    "match": ["1ST_READ.BIN"], "force": true },
+    { "kind": "drive",    "view": 4, "parser": "tbgtext",   "match": ["_TEXT.DAT"], "force": true },
+    { "kind": "chat",     "view": 4, "parser": "nullsplit", "match": ["CHAT"] },
+    { "kind": "menu",     "view": 1, "parser": "lines",     "match": ["*.INI"] },
+    { "kind": "ui",       "view": 3, "parser": "nullsplit", "match": ["*.DPS"] },
+    { "kind": "readme",   "view": 6, "parser": "lines",     "match": ["*.TXT"] },
+    { "kind": "text",     "view": 9, "parser": "nullsplit", "match": ["*"] }
+  ]
+}

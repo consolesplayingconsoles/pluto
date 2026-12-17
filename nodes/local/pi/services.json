@@ -1,0 +1,12 @@
+{
+  "services": [
+    { "id": "cpc-hub",   "unit": "cpc-hub.service" },
+    { "id": "cpc-drive", "unit": "cpc-drive.service" },
+    { "id": "openjvs",   "unit": "openjvs.service",
+      "modes": [ { "name": "Default",    "value": "default" },
+                 { "name": "Crazy Taxi", "value": "crazy-taxi" } ] },
+    { "id": "dreampi",   "unit": "dreampi.service" },
+    { "id": "dnsmasq",   "unit": "dnsmasq.service" },
+    { "id": "samba",     "unit": "smbd.service" }
+  ]
+}

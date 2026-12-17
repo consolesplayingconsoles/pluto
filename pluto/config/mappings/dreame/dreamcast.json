@@ -1,0 +1,28 @@
+{
+  "_comment": "Dreame events => Dreamcast, d-pad. The route's heading becomes a MAIN axis, but every live sink quantises that axis onto the d-pad (the Pico firmware is digital; the KeyboardSink holds arrow keys), so this is 4/8-way movement, NOT true analog -- nothing renders analog anymore. DEV: Flycast on Mac is SDL2 (NSEvent keyboard) -- bind the DC d-pad (or stick) to the Arrow keys; the KeyboardSink emits the arrows. PROD: the real hardware target (USB-to-Maple -> Dreamcast), so dev + prod use the same console. Face buttons aren't pressed by the route (move-only); the Control remote's Action/Cancel use the 'controls' block below. For a relative/tank-steer game instead, use dreamcast_dpad_tank.",
+  "controller": "Dreamcast (d-pad)",
+  "controls": { "Enter": "START", "action": "A", "cancel": "B" },
+  "layout": [
+    { "key": "q", "btn": "L", "label": "L", "col": 2, "row": 1 },
+    { "key": "p", "btn": "R", "label": "R", "col": 8, "row": 1 },
+    { "key": "w", "btn": "D_UP",    "label": "Up",    "col": 2, "row": 2 },
+    { "key": "a", "btn": "D_LEFT",  "label": "Left",  "col": 1, "row": 3 },
+    { "key": "d", "btn": "D_RIGHT", "label": "Right", "col": 3, "row": 3 },
+    { "key": "s", "btn": "D_DOWN",  "label": "Down",  "col": 2, "row": 4 },
+    { "key": "Enter", "btn": "START", "label": "Start", "col": 5, "row": 3 },
+    { "key": "i", "btn": "Y", "label": "Y", "col": 8, "row": 2 },
+    { "key": "j", "btn": "X", "label": "X", "col": 7, "row": 3 },
+    { "key": "l", "btn": "B", "label": "B", "col": 9, "row": 3 },
+    { "key": "k", "btn": "A", "label": "A", "col": 8, "row": 4 }
+  ],
+  "colors": {
+    "L": "#8a9099", "R": "#8a9099",
+    "D_UP": "#4b5058", "D_DOWN": "#4b5058", "D_LEFT": "#4b5058", "D_RIGHT": "#4b5058",
+    "A": "#d63b34", "B": "#2d8ec9", "X": "#edba1f", "Y": "#36a657",
+    "START": "#8a9099"
+  },
+  "rules": {
+    "move": { "axis": "MAIN", "from": "vector" },
+    "end":  { "release_all": true }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "_comment": "Network-diagram geometry -- hand-edited, like connections.json. The gateway is the origin everything hangs off (assumed 0,0; its spot on the canvas is set in NetworkDiagram.vue). The cloud hub sits directly below it (same x) at `cloudDy`. Every other node is an [dx, dy] pixel offset from its anchor: fromGateway (the LAN) or fromCloud (the cloud cluster). Add a node here + an icon in useIcons + (optionally) an edge in connections.json.",
+  "cloudDy": 340,
+  "fromGateway": {
+    "eeepc": [
+      70,
+      -200
+    ],
+    "wii": [
+      220,
+      210
+    ],
+    "gba": [
+      380,
+      240
+    ],
+    "ws": [
+      160,
+      -220
+    ],
+    "lab": [
+      -325,
+      -180
+    ],
+    "pi": [
+      250,
+      80
+    ],
+    "batocera": [
+      -180,
+      -220
+    ],
+    "dc": [
+      650,
+      80
+    ],
+    "vmu": [
+      550,
+      200
+    ],
+    "saturn": [
+      550,
+      -150
+    ],
+    "sms": [
+      420,
+      -220
+    ],
+    "megadrive": [
+      260,
+      -230
+    ],
+    "ps3": [
+      60,
+      210
+    ],
+    "ps2": [
+      -420,
+      -60
+    ],
+    "birdbuddy": [
+      -260,
+      -80
+    ],
+    "dreame": [
+      -250,
+      210
+    ],
+    "roomba-rally": [
+      -400,
+      200
+    ],
+    "crazy-roomba": [
+      -450,
+      110
+    ],
+    "naomi": [
+      600,
+      -40
+    ],
+    "psx": [
+      -300,
+      40
+    ],
+    "vflash": [
+      -155,
+      230
+    ],
+    "cdi": [
+      -65,
+      230
+    ]
+  },
+  "fromCloud": {
+    "dropbox": [
+      -250,
+      40
+    ],
+    "dreamehome": [
+      -120,
+      100
+    ],
+    "claude": [
+      120,
+      100
+    ],
+    "substack": [
+      250,
+      40
+    ],
+    "google": [
+      0,
+      150
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "hosts": [
+    {
+      "id": "lab",
+      "label": "Pluto Lab",
+      "sources": ["claude", "google", "capture", "keyboard", "gamepad", "dreame"],
+      "targets": ["emulator", "kindle", "roomba"]
+    },
+    {
+      "id": "pi",
+      "label": "Raspberry Pi",
+      "sources": ["gamepad", "kinect", "nokia", "wiimote", "keyboard"],
+      "targets": ["hid", "megadrive", "naomi"]
+    }
+  ]
+}

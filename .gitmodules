@@ -1,0 +1,36 @@
+[submodule "nodes/local/megadrive/homebrew"]
+	path = nodes/local/megadrive/homebrew
+	url = https://github.com/consolesplayingconsoles/megadrive-homebrew.git
+	ignore = all
+[submodule "nodes/local/dc/homebrew"]
+	path = nodes/local/dc/homebrew
+	url = https://github.com/consolesplayingconsoles/dreamcast-homebrew.git
+	ignore = all
+[submodule "nodes/local/sms/homebrew"]
+	path = nodes/local/sms/homebrew
+	url = https://github.com/consolesplayingconsoles/master-system-homebrew.git
+	ignore = all
+[submodule "nodes/local/gba/homebrew"]
+	path = nodes/local/gba/homebrew
+	url = https://github.com/consolesplayingconsoles/game-boy-advance-homebrew.git
+	ignore = all
+[submodule "nodes/local/saturn/homebrew"]
+	path = nodes/local/saturn/homebrew
+	url = https://github.com/consolesplayingconsoles/saturn-homebrew.git
+	ignore = all
+[submodule "nodes/local/vflash/homebrew"]
+	path = nodes/local/vflash/homebrew
+	url = https://github.com/consolesplayingconsoles/vflash-homebrew.git
+	ignore = all
+[submodule "pluto-pico-hub/firmware/gp2040-ce"]
+	path = pluto-pico-hub/firmware/gp2040-ce
+	url = https://github.com/consolesplayingconsoles/GP2040-CE.git
+	ignore = all
+[submodule "nodes/local/naomi/homebrew"]
+	path = nodes/local/naomi/homebrew
+	url = https://github.com/consolesplayingconsoles/naomi-homebrew.git
+	ignore = all
+[submodule "nodes/local/roomba-rally/firmware"]
+	path = nodes/local/roomba-rally/firmware
+	url = https://github.com/consolesplayingconsoles/roomba-rally.git
+	ignore = all

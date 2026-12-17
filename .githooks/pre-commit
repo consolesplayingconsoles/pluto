@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# CPC pre-commit: run the drive-pipeline unit tests before every commit.
+#
+# These guard the controller/HID translation layer -- the pure logic between the
+# Pluto UI and the Pico. The HID tests in particular pin the 10-byte UART frame
+# and its XOR checksum (stick bytes included): if that layout ever drifts from the
+# firmware (firmware/ps3/uartinput.cpp), every analog frame is silently dropped, so
+# this is the regression we never want to ship.
+#
+# Pure stdlib unittest -- no pytest, no venv needed; runs in well under a second.
+# To skip in a pinch: git commit --no-verify
+#
+# Installed via a tracked hooks dir, so it travels with the repo:
+#     git config core.hooksPath .githooks
+set -eu
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+if command -v python3 >/dev/null 2>&1; then PY=python3; else PY=python; fi
+
+# Run each suite directly (NO pipe -- a pipe would mask the test's exit code and let a
+# failing test sail through). unittest prints its own pass/fail summary to stderr.
+echo "[pre-commit] drive-pipeline tests (python)..."
+$PY pluto/api/drive/test_controller.py
+$PY pluto-pico-hub/test_hid.py
+
+# Keep the hand-written OpenAPI specs honest: fail if a non-Pluto API's spec drifts
+# from the routes its code exposes (no framework to auto-generate, so this is the guard).
+echo "[pre-commit] OpenAPI spec drift..."
+$PY scripts/check_openapi_drift.py
+
+# Frontend analog math (the joystick/WASD coordinate bug). Skipped only if deps aren't
+# installed (e.g. a python-only checkout) -- never silently skipped when it COULD run.
+if [ -x pluto/node_modules/.bin/vitest ]; then
+  echo "[pre-commit] analog math tests (vitest)..."
+  ( cd pluto && ./node_modules/.bin/vitest run )   # call the binary directly: yarn/npm agnostic
+else
+  echo "[pre-commit] (skip vitest: run 'yarn install' in pluto/ to enable frontend tests)"
+fi
+# TypeScript type-check (catches TS errors in Vue components before they reach deploy).
+if [ -x pluto/node_modules/.bin/vue-tsc ]; then
+  echo "[pre-commit] TypeScript check (vue-tsc)..."
+  ( cd pluto && ./node_modules/.bin/vue-tsc --noEmit )
+else
+  echo "[pre-commit] (skip vue-tsc: run 'yarn install' in pluto/ to enable TS checks)"
+fi
+echo "[pre-commit] ok"
